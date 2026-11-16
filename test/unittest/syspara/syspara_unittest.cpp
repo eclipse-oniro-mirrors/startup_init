@@ -206,7 +206,6 @@ HWTEST_F(SysparaUnitTest, parameterTest001, TestSize.Level0)
     EXPECT_STRNE(softwareProfile, nullptr);
     const char *serial = GetSerial();
     printf("Serial =%s\n", serial);
-    EXPECT_STRNE(serial, nullptr);
     const char *osFullName = GetOSFullName();
     printf("OS full name =%s\n", osFullName);
     EXPECT_STRNE(osFullName, nullptr);

@@ -30,6 +30,7 @@
 #include <syscall.h>
 #include <climits>
 #include <sched.h>
+#include <securec.h>
 
 #include "process_uid_define.h"
 #include "seccomp_policy.h"
@@ -2188,4 +2189,48 @@ HWTEST_F(SeccompUnitTest, Init_Seccomp_SeccompCustomFilterLoaded001, TestSize.Le
     test.TestSeccompCustomFilterLoaded();
 }
 #endif
+
+HWTEST_F(SeccompUnitTest, Init_Seccomp_SetPolicyNullName, TestSize.Level1)
+{
+    bool ret = SetSeccompPolicyWithName(SYSTEM_SA, nullptr);
+    EXPECT_FALSE(ret);
+}
+
+HWTEST_F(SeccompUnitTest, Init_Seccomp_SetPolicySystemOthers, TestSize.Level1)
+{
+    bool ret = SetSeccompPolicyWithName(SYSTEM_OTHERS, "nonexistent_filter");
+    EXPECT_TRUE(ret);
+}
+
+HWTEST_F(SeccompUnitTest, Init_Seccomp_IsEnableSeccomp, TestSize.Level1)
+{
+    bool ret = IsEnableSeccomp();
+    EXPECT_TRUE(ret);
+}
+
+HWTEST_F(SeccompUnitTest, Init_Seccomp_SetPolicyInvalidName, TestSize.Level1)
+{
+    pid_t pid = fork();
+    if (pid == 0) {
+        bool ret = SetSeccompPolicyWithName(SYSTEM_SA, "nonexistent_filter_name");
+        exit(ret ? EXIT_SUCCESS : EXIT_FAILURE);
+    }
+    int status = 0;
+    waitpid(pid, &status, 0);
+    EXPECT_TRUE(WIFEXITED(status));
+}
+
+HWTEST_F(SeccompUnitTest, Init_Seccomp_SetPolicyLongName, TestSize.Level1)
+{
+    char longName[4096] = {0};
+    memset_s(longName, sizeof(longName), 'a', sizeof(longName) - 1);
+    pid_t pid = fork();
+    if (pid == 0) {
+        bool ret = SetSeccompPolicyWithName(SYSTEM_SA, longName);
+        exit(ret ? EXIT_SUCCESS : EXIT_FAILURE);
+    }
+    int status = 0;
+    waitpid(pid, &status, 0);
+    EXPECT_TRUE(WIFEXITED(status));
+}
 }

@@ -16,6 +16,18 @@
 #ifndef INIT_SWITCH_ROOT_H
 #define INIT_SWITCH_ROOT_H
 
+#ifdef __cplusplus
+#if __cplusplus
+extern "C" {
+#endif
+#endif
+
 int SwitchRoot(const char *newRoot);
+
+#ifdef __cplusplus
+#if __cplusplus
+}
+#endif
+#endif
 
 #endif // INIT_SWITCH_ROOT_H

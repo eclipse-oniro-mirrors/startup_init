@@ -45,6 +45,18 @@ typedef struct {
  * @param loopHandle the running loop
  * @return None
  */
+#ifdef __cplusplus
+#if __cplusplus
+extern "C" {
+#endif
+#endif
+
 void LE_RunIdle(const LoopHandle loopHandle);
+
+#ifdef __cplusplus
+#if __cplusplus
+}
+#endif
+#endif
 
 #endif

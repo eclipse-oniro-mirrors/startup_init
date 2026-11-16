@@ -25,6 +25,7 @@
 #include "securec.h"
 #include "sys_event.h"
 #include "init_cmdexecutor.h"
+#include "init_hisysevent.h"
 
 using namespace std;
 using namespace testing::ext;
@@ -168,5 +169,89 @@ HWTEST_F(SysEventUnitTest, SysEventTest_008, TestSize.Level1)
     printf("value1: '%s'\n", value1);
     printf("value2: '%s'\n", value2);
     EXPECT_NE(0, strcmp(value1, value2));
+}
+
+HWTEST_F(SysEventUnitTest, SysEventTest_009, TestSize.Level1)
+{
+    const char *argv1[] = {"init", "bootevent.ut.init.test"};
+    int ret = PluginExecCmd("bootevent", 2, argv1);
+    EXPECT_EQ(ret, 0);
+}
+
+HWTEST_F(SysEventUnitTest, SysEventTest_010, TestSize.Level1)
+{
+    const char *argv[] = {"invalid_param_no_prefix"};
+    int ret = PluginExecCmd("bootevent", 1, argv);
+    EXPECT_EQ(ret, 0);
+}
+
+HWTEST_F(SysEventUnitTest, SysEventTest_011, TestSize.Level1)
+{
+    int ret = PluginExecCmd("bootevent", 0, nullptr);
+    EXPECT_EQ(ret, -1);
+}
+
+HWTEST_F(SysEventUnitTest, SysEventTest_012, TestSize.Level1)
+{
+    const char *argv[] = {"init"};
+    int ret = PluginExecCmd("bootevent", 1, argv);
+    EXPECT_EQ(ret, 0);
+}
+
+HWTEST_F(SysEventUnitTest, SysEventTest_013, TestSize.Level1)
+{
+    char arg[] = "bootevent.nonexistent.ready";
+    const char *argv[] = {arg};
+    int ret = PluginExecCmd("bootevent", 1, argv);
+    EXPECT_EQ(ret, 0);
+}
+
+HWTEST_F(SysEventUnitTest, SysEventTest_014, TestSize.Level1)
+{
+    ReportStartupInitReport(1);
+    SUCCEED();
+}
+
+HWTEST_F(SysEventUnitTest, SysEventTest_015, TestSize.Level1)
+{
+    ReportServiceStart(const_cast<char *>("test_service"), 100, 0);
+    SUCCEED();
+}
+
+HWTEST_F(SysEventUnitTest, SysEventTest_016, TestSize.Level1)
+{
+    ReportServiceStart(nullptr, 100, 0);
+    SUCCEED();
+}
+
+HWTEST_F(SysEventUnitTest, SysEventTest_017, TestSize.Level1)
+{
+    ReportStartupReboot("panic");
+    ReportStartupReboot(nullptr);
+    SUCCEED();
+}
+
+HWTEST_F(SysEventUnitTest, SysEventTest_018, TestSize.Level1)
+{
+    ReportChildProcessExit("test_service", 100, 0, 0);
+    ReportChildProcessExit(nullptr, 100, 0, 0);
+    SUCCEED();
+}
+
+HWTEST_F(SysEventUnitTest, SysEventTest_019, TestSize.Level1)
+{
+    ListNode events = { &events, &events };
+    AddBootEvent(&events, "bootevent.test.cmd.event", BOOTEVENT_TYPE_CMD);
+    EXPECT_EQ(TestReportBootEventComplete(&events), 0);
+    OH_ListRemoveAll(&events, BootEventDestroyProc);
+}
+
+HWTEST_F(SysEventUnitTest, SysEventTest_020, TestSize.Level1)
+{
+    ListNode events = { &events, &events };
+    AddBootEvent(&events, "bootevent.test.job.event", BOOTEVENT_TYPE_JOB);
+    AddBootEvent(&events, "bootevent.test.svc.event", BOOTEVENT_TYPE_SERVICE);
+    EXPECT_EQ(TestReportBootEventComplete(&events), 0);
+    OH_ListRemoveAll(&events, BootEventDestroyProc);
 }
 } // namespace init_ut

@@ -497,3 +497,58 @@ HWTEST_F(WatcherProxyUnitTest, Init_TestStop_001, TestSize.Level0)
     test.TestAddWatcher("test.permission.watcher.stop", watcherId);
     test.TestStop();
 }
+
+HWTEST_F(WatcherProxyUnitTest, Init_TestAddRemoteWatcherNullWatcher_001, TestSize.Level1)
+{
+    WatcherProxyUnitTest test;
+    WatcherManagerPtr watcherManager = test.GetWatcherManager();
+    ASSERT_NE(watcherManager, nullptr);
+    uint32_t watcherId = 0;
+    int32_t ret = watcherManager->AddRemoteWatcher(getpid(), watcherId, nullptr);
+    EXPECT_EQ(ret, -1);
+}
+
+HWTEST_F(WatcherProxyUnitTest, Init_TestDelRemoteWatcherInvalid_001, TestSize.Level1)
+{
+    WatcherProxyUnitTest test;
+    WatcherManagerPtr watcherManager = test.GetWatcherManager();
+    ASSERT_NE(watcherManager, nullptr);
+    int32_t ret = watcherManager->DelRemoteWatcher(99999);
+    EXPECT_GE(ret, -1);
+}
+
+HWTEST_F(WatcherProxyUnitTest, Init_TestAddWatcherInvalidPrefix_001, TestSize.Level1)
+{
+    WatcherProxyUnitTest test;
+    WatcherManagerPtr watcherManager = test.GetWatcherManager();
+    ASSERT_NE(watcherManager, nullptr);
+    int32_t ret = watcherManager->AddWatcher("", 0);
+    EXPECT_EQ(ret, -1);
+}
+
+HWTEST_F(WatcherProxyUnitTest, Init_TestDelWatcherInvalid_001, TestSize.Level1)
+{
+    WatcherProxyUnitTest test;
+    WatcherManagerPtr watcherManager = test.GetWatcherManager();
+    ASSERT_NE(watcherManager, nullptr);
+    int32_t ret = watcherManager->DelWatcher("nonexistent.prefix", 99999);
+    EXPECT_GE(ret, -1);
+}
+
+HWTEST_F(WatcherProxyUnitTest, Init_TestRefreshWatcherInvalid_001, TestSize.Level1)
+{
+    WatcherProxyUnitTest test;
+    WatcherManagerPtr watcherManager = test.GetWatcherManager();
+    ASSERT_NE(watcherManager, nullptr);
+    int32_t ret = watcherManager->RefreshWatcher("nonexistent.prefix", 99999);
+    EXPECT_GE(ret, -1);
+}
+
+HWTEST_F(WatcherProxyUnitTest, Init_TestProcessWatcherMessageInvalid_001, TestSize.Level1)
+{
+    WatcherProxyUnitTest test;
+    uint32_t watcherId = 0;
+    test.TestAddRemoteWatcher(getpid(), watcherId);
+    test.TestProcessWatcherMessage("test.permission.watcher.invalidmsg", watcherId);
+    SUCCEED();
+}
