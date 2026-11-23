@@ -79,6 +79,8 @@ ohos_unittest("init_unittest") {
       "-Wl,--wrap=fstatat",
       "-Wl,--wrap=PluginExecCmdByName",
       "-Wl,--wrap=SetFileCryptPolicy",
+      "-Wl,--wrap=snprintf_s",
+      "-Wl,--wrap=ExecReboot",
   ]
   if (target_cpu == "arm") {
     ldflags += [
@@ -569,6 +571,14 @@ ohos_unittest("init_remount_innerkits_unittest") {
     "-Wl,--wrap=close",
     "-Wl,--wrap=stat",
     "-Wl,--wrap=lstat",
+    "-Wl,--wrap=fchmodat",
+    "-Wl,--wrap=lchown",
+    "-Wl,--wrap=chown",
+    "-Wl,--wrap=getpwnam",
+    "-Wl,--wrap=getgrent",
+    "-Wl,--wrap=fstatat",
+    "-Wl,--wrap=PluginExecCmdByName",
+    "-Wl,--wrap=SetFileCryptPolicy",
     "-Wl,--wrap=pread",
     "-Wl,--wrap=pwrite",
     "-Wl,--wrap=unlink",
@@ -614,6 +624,13 @@ ohos_unittest("init_remount_innerkits_unittest") {
     "-Wl,--wrap=getmntent",
     "-Wl,--wrap=endmntent",
   ]
+
+  if (target_cpu == "arm") {
+    ldflags += [
+      "-Wl,--wrap=__lstat_time64",
+      "-Wl,--wrap=__fstatat_time64",
+    ]
+  }
 
   sources = [
     "//base/startup/init/interfaces/innerkits/fs_manager/erofs_overlay/dm_merge_overlay.c",

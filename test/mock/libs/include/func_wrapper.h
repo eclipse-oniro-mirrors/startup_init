@@ -18,6 +18,8 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <grp.h>
+#include <pwd.h>
 #include <sys/prctl.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
@@ -196,6 +198,28 @@ void UpdatePipe2Func(Pipe2Func func);
 int __real_poll(struct pollfd *fds, unsigned long nfds, int timeout);
 typedef int (*PollFunc)(struct pollfd *fds, unsigned long nfds, int timeout);
 void UpdatePollFunc(PollFunc func);
+
+int RealLstat(const char *pathname,
+    struct stat *buf) __asm__("__real_lstat");
+int RealFchmodat(int dirfd, const char *pathname,
+    mode_t mode, int flags) __asm__("__real_fchmodat");
+int RealLchown(const char *pathname,
+    uid_t owner, gid_t group) __asm__("__real_lchown");
+int RealChown(const char *pathname,
+    uid_t owner, gid_t group) __asm__("__real_chown");
+struct passwd *RealGetpwnam(const char *name) __asm__("__real_getpwnam");
+struct group *RealGetgrent(void) __asm__("__real_getgrent");
+int RealFstatat(int dirfd, const char *pathname,
+    struct stat *buf, int flags) __asm__("__real_fstatat");
+void RealPluginExecCmdByName(const char *name,
+    const char *cmdContent) __asm__("__real_PluginExecCmdByName");
+int RealSetFileCryptPolicy(const char *dir) __asm__("__real_SetFileCryptPolicy");
+#ifdef __arm__
+int RealLstatTime64(const char *pathname,
+    struct stat *buf) __asm__("__real___lstat_time64");
+int RealFstatatTime64(int dirfd, const char *pathname,
+    struct stat *buf, int flags) __asm__("__real___fstatat_time64");
+#endif
 
 #ifdef __cplusplus
 #if __cplusplus

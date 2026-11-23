@@ -17,7 +17,10 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <unistd.h>
+#include <cstdarg>
 #include <cstdlib>
+#include <cstring>
+#include <string>
 #include <vector>
 #include "init.h"
 #include "init_cmds.h"
@@ -33,6 +36,7 @@
 #include "init_hook.h"
 #include "plugin_adapter.h"
 #include "func_wrapper.h"
+#include "init_module_engine.h"
 #include "service_control_test.h"
 
 const char *SERVICE_INFO_JSONSTR = "{"
@@ -1873,6 +1877,183 @@ HWTEST_F(HighPriorityServiceTest, StopAndTermClearHighPriorithFlag, TestSize.Lev
     service_->attribute |= SERVICE_ATTR_HIGH_PRIORITY;
     EXPECT_EQ(ServiceTerm(service_), 0);
     EXPECT_EQ(service_->attribute & SERVICE_ATTR_HIGH_PRIORITY, 0);
+}
+
+// ---------------------------------------------------------------------------
+// HandleServiceExit() panic branch (services/init/init_common_service.c).
+// A critical service that crashes within its crash window triggers panic:
+// the reason "panic: <name> exits <n> times" is passed to a registered panic
+// command executor, and ExecReboot("panic") is used as fallback when the
+// executor is missing, fails, or the reason cannot be formatted.
+// ---------------------------------------------------------------------------
+static constexpr int PANIC_CRASH_TIME_SEC = 240; // crash window upper bound, must be > 0
+static int g_failPanicFormat = 0;    // 1=snprintf_s for the panic reason fails
+static int g_panicExecCount = 0;     // how many times the panic executor ran
+static int g_rebootCount = 0;        // how many times ExecReboot("panic") ran
+static int g_registeredCmdId = -1;   // id returned by AddCmdExecutor("panic", ...)
+static std::string g_panicArg0;
+static std::string g_panicArg1;
+
+// ExecReboot is wrapped by -Wl,--wrap=ExecReboot so the fallback branch can be
+// asserted: count ExecReboot("panic") and forward to the real (test-stub) one.
+extern "C" void __real_ExecReboot(const char *value);
+extern "C" void __wrap_ExecReboot(const char *value)
+{
+    if ((value != nullptr) && (strcmp(value, "panic") == 0)) {
+        g_rebootCount++;
+    }
+    __real_ExecReboot(value);
+}
+
+// Reuse the snprintf_s wrapper provided by test/mock/libs/src/func_wrapper.cpp.
+static size_t PanicFormatHook(char *strDest, size_t destMax, size_t count, const char *format, va_list args)
+{
+    if ((g_failPanicFormat != 0) && (format != nullptr) &&
+        (strncmp(format, "panic:", strlen("panic:")) == 0)) {
+        return static_cast<size_t>(-1);
+    }
+    return static_cast<size_t>(vsnprintf_s(strDest, destMax, count, format, args));
+}
+
+static int PanicExecSuccess(int id, const char *name, int argc, const char **argv)
+{
+    g_panicExecCount++;
+    if ((argv != nullptr) && (argc > 0) && (argv[0] != nullptr)) {
+        g_panicArg0 = argv[0];
+    }
+    if ((argv != nullptr) && (argc > 1) && (argv[1] != nullptr)) {
+        g_panicArg1 = argv[1];
+    }
+    (void)id;
+    (void)name;
+    return 0;
+}
+
+static int PanicExecFailure(int id, const char *name, int argc, const char **argv)
+{
+    g_panicExecCount++;
+    (void)id;
+    (void)name;
+    (void)argc;
+    (void)argv;
+    return -1;
+}
+
+class PanicOnCriticalExitTest : public testing::Test {
+public:
+    static void SetUpTestCase() {}
+    static void TearDownTestCase() {}
+
+    void SetUp() override
+    {
+        // Idempotent: initializes the group workspace so that AddCmdExecutor()
+        // registers the "panic" node into the hash map and GetGroupNode finds it.
+        InitServiceSpace();
+        // Keep the "panic" command unregistered so that a missing executor
+        // exercises the ExecReboot fallback path.
+        DelGroupNode(NODE_TYPE_CMDS, "panic");
+        g_failPanicFormat = 0;
+        g_panicExecCount = 0;
+        g_rebootCount = 0;
+        g_registeredCmdId = -1;
+        g_panicArg0.clear();
+        g_panicArg1.clear();
+        UpdateSnprintfSFunc(nullptr);
+        service_ = nullptr;
+    }
+
+    void TearDown() override
+    {
+        g_failPanicFormat = 0;
+        UpdateSnprintfSFunc(nullptr);
+        if (g_registeredCmdId >= 0) {
+            RemoveCmdExecutor("panic", g_registeredCmdId);
+            g_registeredCmdId = -1;
+        }
+        if (service_ != nullptr) {
+            ReleaseService(service_);
+            service_ = nullptr;
+        }
+    }
+
+protected:
+    // crashTime must be > 0, otherwise CalculateCrashTime() rejects the input
+    // before incrementing crashCnt. With crashCnt=0 and crashCount=1 the first
+    // reap makes CalculateCrashTime() return false and enters the panic branch.
+    Service *CreateCrashCriticalService(const char *name)
+    {
+        service_ = AddService(name);
+        if (service_ == nullptr) {
+            return nullptr;
+        }
+        service_->attribute = SERVICE_ATTR_CRITICAL;
+        service_->crashCnt = 0;
+        service_->crashCount = 1;
+        service_->crashTime = PANIC_CRASH_TIME_SEC;
+        service_->socketCfg = nullptr;
+        service_->fileCfg = nullptr;
+        return service_;
+    }
+
+    Service *service_ = nullptr;
+};
+
+// Registered executor runs once with the formatted reason; the ExecReboot
+// fallback must not be reached.
+HWTEST_F(PanicOnCriticalExitTest, Panic_RegisteredExecutor_ExecutesWithReason, TestSize.Level1)
+{
+    g_registeredCmdId = AddCmdExecutor("panic", PanicExecSuccess);
+    ASSERT_GE(g_registeredCmdId, 0);
+    Service *service = CreateCrashCriticalService("test_panic_registered");
+    ASSERT_NE(service, nullptr);
+
+    ServiceReap(service);
+
+    EXPECT_EQ(g_panicExecCount, 1);
+    EXPECT_EQ(g_rebootCount, 0);
+    EXPECT_EQ(g_panicArg0, "panic");
+    EXPECT_EQ(g_panicArg1, "panic: test_panic_registered exits 1 times");
+}
+
+// panic command is not registered: the executor is never called and the
+// ExecReboot("panic") fallback branch is taken.
+HWTEST_F(PanicOnCriticalExitTest, Panic_CmdNotRegistered_FallbackToExecReboot, TestSize.Level1)
+{
+    Service *service = CreateCrashCriticalService("test_panic_no_cmd");
+    ASSERT_NE(service, nullptr);
+
+    ServiceReap(service);
+
+    EXPECT_EQ(g_panicExecCount, 0);
+    EXPECT_EQ(g_rebootCount, 1);
+}
+
+// Registered executor returns a failure: the fallback branch is taken.
+HWTEST_F(PanicOnCriticalExitTest, Panic_ExecutorFailed_FallbackToExecReboot, TestSize.Level1)
+{
+    g_registeredCmdId = AddCmdExecutor("panic", PanicExecFailure);
+    ASSERT_GE(g_registeredCmdId, 0);
+    Service *service = CreateCrashCriticalService("test_panic_exec_fail");
+    ASSERT_NE(service, nullptr);
+
+    ServiceReap(service);
+
+    EXPECT_EQ(g_panicExecCount, 1);
+    EXPECT_EQ(g_rebootCount, 1);
+}
+
+// Reason formatting fails: skip the command path and fallback to ExecReboot.
+HWTEST_F(PanicOnCriticalExitTest, Panic_FormatFailed_FallbackToExecReboot, TestSize.Level1)
+{
+    g_failPanicFormat = 1;
+    UpdateSnprintfSFunc(PanicFormatHook);
+    Service *service = CreateCrashCriticalService("test_panic_fmt_fail");
+    ASSERT_NE(service, nullptr);
+
+    ServiceReap(service);
+
+    EXPECT_EQ(g_panicExecCount, 0);
+    EXPECT_EQ(g_rebootCount, 1);
 }
 
 } // namespace init_ut
