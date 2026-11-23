@@ -92,11 +92,14 @@ touching the related code; do **not** guess semantics from source alone.
 Before editing, state to yourself: (1) task category, (2) which doc(s) below
 you read, (3) which constraint in §3 applies. If you skip this, stop and read.
 
-### 2.0 In-repo knowledge base (`docs/knowledge/`)
+### 2.0 In-repo knowledge bases (`docs/knowledge/` + `docs/api-knowledge/`)
 
-A six-part knowledge base generated from this repo's source lives under
-`docs/knowledge/` (Chinese). It documents current code reality — real paths,
-symbols, and numeric limits — and complements the concept docs above.
+Two knowledge bases generated from this repo's source live under `docs/`
+(Chinese). `docs/knowledge/` (implementation view) documents current code
+reality — real paths, symbols, and numeric limits — and complements the concept
+docs above. `docs/api-knowledge/` (consumer view, SDD-oriented) documents the
+outward API surface: inventory, per-API contracts, usage scenarios, and
+API-change rules.
 
 | Question | Read first |
 | --- | --- |
@@ -106,10 +109,18 @@ symbols, and numeric limits — and complements the concept docs above.
 | Terms: job/trigger, ondemand, fd-holder, sandbox, seccomp, group cfg, ... | [docs/knowledge/glossary.md](docs/knowledge/glossary.md) |
 | Entities: Service, Trigger/Job, ParamNode, ServiceSocket, Sandbox, GroupNode, DeviceUdevConf | [docs/knowledge/init-Entity.md](docs/knowledge/init-Entity.md) |
 | Mechanisms: two-stage boot, cfg parse, fork+SetPerms, restart policy, ondemand, param service, trigger engine, loopevent, plugin/hook, seccomp, sandbox, fd_holder, control_fd, ueventd | [docs/knowledge/init-Technology.md](docs/knowledge/init-Technology.md) |
+| What APIs does init expose? Per-surface consumers and stability? | [docs/api-knowledge/api-inventory.md](docs/api-knowledge/api-inventory.md) |
+| A specific API's signature, semantics, error codes, threading, permissions? | [docs/api-knowledge/init-Api.md](docs/api-knowledge/init-Api.md) |
+| Which APIs to combine for a requirement scenario? Usage skeletons? | [docs/api-knowledge/init-Api-Usage.md](docs/api-knowledge/init-Api-Usage.md) |
+| Rules for adding/modifying APIs (naming, error codes, versionscript, review)? | [docs/api-knowledge/api-conventions.md](docs/api-knowledge/api-conventions.md) |
 
 Suggested on-demand order: glossary (unclear term) → business-context (unclear
 scope) → architecture → the Entity/Technology chapter for the module you touch
-→ coding-standards before writing code. Do not load all six files at once.
+→ coding-standards before writing code. For API-facing work (new/changed
+exported symbols, IDL, kits), route through `docs/api-knowledge/` instead:
+inventory (what exists) → the relevant API group in `init-Api.md` →
+`api-conventions.md` before writing the header change. Do not load all files
+at once.
 
 ### 2.1 Task-based routing
 
@@ -145,7 +156,7 @@ External but tightly coupled: `base/security/selinux_adapter` (`*.te`,
 | `ueventd/**` | ueventd + deviceboot (block-device creation) |
 | `services/begetctl/**`, `services/modules/{bootchart,bootevent,reboot}` | plugin |
 | `device_info/**` | deviceInfo |
-| `interfaces/**` (any public/inner API header) | service (service_control), sysparam, and §3 API rules |
+| `interfaces/**` (any public/inner API header) | service (service_control), sysparam, and §3 API rules; for exported-symbol/IDL/kits changes also `docs/api-knowledge/api-conventions.md` + the matching group in `docs/api-knowledge/init-Api.md` |
 
 ### 2.3 Vocabulary routing (when a term appears in a task/log/issue/API)
 
@@ -291,7 +302,10 @@ also build `seccomp_filter`; when changing sandbox json, re-check the
 - [ ] No new compile warnings in the files you touched.
 - [ ] If you changed a public/inner header: confirm it is still listed in the
       right `versionscript` and `bundle.json` `inner_kits` block — no accidental
-      export.
+      export. If the change adds/modifies/removes an exported API, IDL method,
+      or kit surface: sync `docs/api-knowledge/api-inventory.md` and the
+      matching group in `docs/api-knowledge/init-Api.md` (see
+      `docs/api-knowledge/api-conventions.md` change checklist).
 - [ ] If you changed cfg/para/sandbox/seccomp policy: validate JSON / re-run the
       seccomp policy generator so generated `.so` matches the policy file.
 - [ ] Re-read §3 for every rule that touches your diff; none violated.
