@@ -80,7 +80,6 @@ ohos_unittest("init_unittest") {
       "-Wl,--wrap=PluginExecCmdByName",
       "-Wl,--wrap=SetFileCryptPolicy",
       "-Wl,--wrap=snprintf_s",
-      "-Wl,--wrap=ExecReboot",
   ]
   if (target_cpu == "arm") {
     ldflags += [

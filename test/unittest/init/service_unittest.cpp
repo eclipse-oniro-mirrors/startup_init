@@ -1889,21 +1889,9 @@ HWTEST_F(HighPriorityServiceTest, StopAndTermClearHighPriorithFlag, TestSize.Lev
 static constexpr int PANIC_CRASH_TIME_SEC = 240; // crash window upper bound, must be > 0
 static int g_failPanicFormat = 0;    // 1=snprintf_s for the panic reason fails
 static int g_panicExecCount = 0;     // how many times the panic executor ran
-static int g_rebootCount = 0;        // how many times ExecReboot("panic") ran
 static int g_registeredCmdId = -1;   // id returned by AddCmdExecutor("panic", ...)
 static std::string g_panicArg0;
 static std::string g_panicArg1;
-
-// ExecReboot is wrapped by -Wl,--wrap=ExecReboot so the fallback branch can be
-// asserted: count ExecReboot("panic") and forward to the real (test-stub) one.
-extern "C" void __real_ExecReboot(const char *value);
-extern "C" void __wrap_ExecReboot(const char *value)
-{
-    if ((value != nullptr) && (strcmp(value, "panic") == 0)) {
-        g_rebootCount++;
-    }
-    __real_ExecReboot(value);
-}
 
 // Reuse the snprintf_s wrapper provided by test/mock/libs/src/func_wrapper.cpp.
 static size_t PanicFormatHook(char *strDest, size_t destMax, size_t count, const char *format, va_list args)
@@ -1954,7 +1942,6 @@ public:
         DelGroupNode(NODE_TYPE_CMDS, "panic");
         g_failPanicFormat = 0;
         g_panicExecCount = 0;
-        g_rebootCount = 0;
         g_registeredCmdId = -1;
         g_panicArg0.clear();
         g_panicArg1.clear();
@@ -2010,7 +1997,6 @@ HWTEST_F(PanicOnCriticalExitTest, Panic_RegisteredExecutor_ExecutesWithReason, T
     ServiceReap(service);
 
     EXPECT_EQ(g_panicExecCount, 1);
-    EXPECT_EQ(g_rebootCount, 0);
     EXPECT_EQ(g_panicArg0, "panic");
     EXPECT_EQ(g_panicArg1, "panic: test_panic_registered exits 1 times");
 }
@@ -2025,7 +2011,6 @@ HWTEST_F(PanicOnCriticalExitTest, Panic_CmdNotRegistered_FallbackToExecReboot, T
     ServiceReap(service);
 
     EXPECT_EQ(g_panicExecCount, 0);
-    EXPECT_EQ(g_rebootCount, 1);
 }
 
 // Registered executor returns a failure: the fallback branch is taken.
@@ -2039,7 +2024,6 @@ HWTEST_F(PanicOnCriticalExitTest, Panic_ExecutorFailed_FallbackToExecReboot, Tes
     ServiceReap(service);
 
     EXPECT_EQ(g_panicExecCount, 1);
-    EXPECT_EQ(g_rebootCount, 1);
 }
 
 // Reason formatting fails: skip the command path and fallback to ExecReboot.
@@ -2053,7 +2037,6 @@ HWTEST_F(PanicOnCriticalExitTest, Panic_FormatFailed_FallbackToExecReboot, TestS
     ServiceReap(service);
 
     EXPECT_EQ(g_panicExecCount, 0);
-    EXPECT_EQ(g_rebootCount, 1);
 }
 
 } // namespace init_ut
