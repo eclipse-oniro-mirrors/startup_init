@@ -2029,9 +2029,14 @@ HWTEST_F(PanicOnCriticalExitTest, Panic_ExecutorFailed_ExecutorRanOnce, TestSize
 }
 
 // Reason formatting fails: the command path is skipped and the executor is
-// never called (the code falls back to ExecReboot).
+// never called (the code falls back to ExecReboot). The executor is
+// registered on purpose so the assertion can tell a formatting failure from
+// an unregistered command: if the format hook stopped working, the reason
+// would be formatted and the executor would run (count == 1).
 HWTEST_F(PanicOnCriticalExitTest, Panic_FormatFailed_ExecutorNotCalled, TestSize.Level1)
 {
+    g_registeredCmdId = AddCmdExecutor("panic", PanicExecSuccess);
+    ASSERT_GE(g_registeredCmdId, 0);
     g_failPanicFormat = 1;
     UpdateSnprintfSFunc(PanicFormatHook);
     Service *service = CreateCrashCriticalService("test_panic_fmt_fail");
