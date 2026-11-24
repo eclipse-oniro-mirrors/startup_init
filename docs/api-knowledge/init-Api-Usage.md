@@ -49,7 +49,7 @@ WatchParameter("persist.my_svc.", OnParamChange, nullptr); // 前缀订阅
 RemoveParameterWatcher("persist.my_svc.", OnParamChange, nullptr);
 ```
 
-## 场景：进程内启停其他系统服务并等待就绪
+## 场景：进程内启停其余系统服务并等待就绪
 
 | 子维度 | 内容 |
 |---|---|

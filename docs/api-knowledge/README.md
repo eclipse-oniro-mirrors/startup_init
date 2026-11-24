@@ -20,7 +20,7 @@
 - 导出符号边界以符号清单为唯一真值：`interfaces/innerkits/libbegetutil.versionscript`、`interfaces/innerkits/libsystemparam.versionscript`、`interfaces/innerkits/libbeget_proxy.versionscript`、`interfaces/kits/syscap/deviceinfo_ndk.map`、`interfaces/innerkits/init_module_engine/stub/libinit.stub.json`。
 - 跨进程面只有本地socket与两个SA（param_watcher 3901、deviceinfoservice 3902）；新增IPC通道属架构红线（见 [../knowledge/architecture.md](../knowledge/architecture.md)）。
 
-## 与其他知识的关系
+## 与其余知识的关系
 
 | 依赖 | 说明 |
 |---|---|

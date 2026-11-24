@@ -14,7 +14,7 @@
 | 头文件与目标库 | `interfaces/innerkits/include/syspara/parameter.h`（libbegetutil / libsystemparam；后者为独立精简版，见 `interfaces/innerkits/libsystemparam.versionscript`） |
 | 关键方法 | `GetParameter(key, def, value, len)` 按key查参数值，查不到返回def；`SetParameter(key, value)` 设置；`WaitParameter(key, value, timeout)` 等待参数值匹配（value可为"*"任意匹配，timeout<=0永久等待）；`FindParameter(key)` 取句柄；`GetParameterName`、`GetParameterValue`、`GetParameterCommitId(handle,…)` 句柄族；`GetSystemCommitId` 全局提交号；类型化读取 `GetIntParameter`、`GetUintParameter`、`GetBoolParameter`；`SaveParameters` 立即落盘持久化参数 |
 | 数据类型 | 长度上限：PARAM_NAME_LEN_MAX 96、PARAM_VALUE_LEN_MAX 96、PARAM_CONST_VALUE_LEN_MAX 4096、PARAM_BUFFER_MAX 65536（宏在 `interfaces/innerkits/include/syspara/parameter.h`）；键字符集：小写字母、数字、下划线、点 |
-| 获取方式 | 直接函数调用；首次调用自动完成客户端初始化（InitParameterClient） |
+| 获取方式 | 直接函数调用；第一次调用自动完成客户端初始化（InitParameterClient） |
 
 ### 语义与场景
 
@@ -219,7 +219,7 @@
 |---|---|
 | 权限与授权 | OH_GetDiskSN/AclGetDiskSN需 ohos.permission.ACCESS_DISK_PHY_INFO；无权限返回201（BOARD_INFO_PERMISSION_DENIED_CODE，定义于 `interfaces/innerkits/include/syspara/parameter.h`） |
 | 错误码 | 201（权限拒绝）；buffer型失败返回-1 |
-| 线程与并发 | 字符串getter返回静态缓冲，非线程安全；SA首次加载有互斥 |
+| 线程与并发 | 字符串getter返回静态缓冲，非线程安全；SA第一次加载有互斥 |
 | 容量与配额 | 65字节 |
 | 稳定性等级 | 符号清单冻结（`interfaces/innerkits/libbeget_proxy.versionscript`）；IDL与SA ID跨仓同步 |
 
@@ -313,7 +313,7 @@
 |---|---|
 | 权限与授权 | 需可读服务状态参数（DAC同param读权限） |
 | 错误码 | PARAM_CODE族；重复注册返回 PARAM_WATCHER_CALLBACK_EXIST |
-| 线程与并发 | 回调由watch客户端线程派发，回调内禁止长时间阻塞（会饿死同连接的其他通知） |
+| 线程与并发 | 回调由watch客户端线程派发，回调内禁止长时间阻塞（会饿死同连接的其余通知） |
 | 容量与配额 | 同进程订阅数受param watcher上限约束（同KEY重复注册被拒） |
 | 稳定性等级 | 符号清单冻结（`interfaces/innerkits/libbeget_proxy.versionscript`） |
 
