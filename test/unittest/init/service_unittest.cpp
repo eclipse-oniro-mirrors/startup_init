@@ -2002,8 +2002,9 @@ HWTEST_F(PanicOnCriticalExitTest, Panic_RegisteredExecutor_ExecutesWithReason, T
 }
 
 // panic command is not registered: the executor is never called and the
-// ExecReboot("panic") fallback branch is taken.
-HWTEST_F(PanicOnCriticalExitTest, Panic_CmdNotRegistered_FallbackToExecReboot, TestSize.Level1)
+// control flow takes the ExecReboot("panic") fallback branch (not directly
+// observable here, asserted via the executor call count).
+HWTEST_F(PanicOnCriticalExitTest, Panic_CmdNotRegistered_ExecutorNotCalled, TestSize.Level1)
 {
     Service *service = CreateCrashCriticalService("test_panic_no_cmd");
     ASSERT_NE(service, nullptr);
@@ -2013,8 +2014,9 @@ HWTEST_F(PanicOnCriticalExitTest, Panic_CmdNotRegistered_FallbackToExecReboot, T
     EXPECT_EQ(g_panicExecCount, 0);
 }
 
-// Registered executor returns a failure: the fallback branch is taken.
-HWTEST_F(PanicOnCriticalExitTest, Panic_ExecutorFailed_FallbackToExecReboot, TestSize.Level1)
+// Registered executor returns a failure: the executor ran once before the
+// code falls back to ExecReboot.
+HWTEST_F(PanicOnCriticalExitTest, Panic_ExecutorFailed_ExecutorRanOnce, TestSize.Level1)
 {
     g_registeredCmdId = AddCmdExecutor("panic", PanicExecFailure);
     ASSERT_GE(g_registeredCmdId, 0);
@@ -2026,8 +2028,9 @@ HWTEST_F(PanicOnCriticalExitTest, Panic_ExecutorFailed_FallbackToExecReboot, Tes
     EXPECT_EQ(g_panicExecCount, 1);
 }
 
-// Reason formatting fails: skip the command path and fallback to ExecReboot.
-HWTEST_F(PanicOnCriticalExitTest, Panic_FormatFailed_FallbackToExecReboot, TestSize.Level1)
+// Reason formatting fails: the command path is skipped and the executor is
+// never called (the code falls back to ExecReboot).
+HWTEST_F(PanicOnCriticalExitTest, Panic_FormatFailed_ExecutorNotCalled, TestSize.Level1)
 {
     g_failPanicFormat = 1;
     UpdateSnprintfSFunc(PanicFormatHook);
