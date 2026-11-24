@@ -34,6 +34,9 @@
 #include "if_system_ability_manager.h"
 #include "iservice_registry.h"
 #include "system_ability_definition.h"
+#ifdef INIT_SUPPORT_MEMMGR
+#include "mem_mgr_client.h"
+#endif
 #include "param_comm.h"
 #include "parameter.h"
 #include "init_param.h"
@@ -64,6 +67,12 @@ static const int DEVICE_INFO_EXIT_TIMEOUT_S = 60;
 static const int DEVICE_INFO_EXIT_TIMEOUT_S = 3;
 #endif
 static const int DEVICE_INFO_EXIT_WAITTIMES = 12;
+
+#ifdef INIT_SUPPORT_MEMMGR
+static const int DEVICE_INFO_SA_TYPE = 1;
+static const int DEVICE_INFO_SA_START = 1;
+static const int DEVICE_INFO_SA_STOP = 0;
+#endif
 
 #ifdef CUSTOM_SANDBOX
 // env config is root-only: CallbackEnter rejects non-root callers. Root callers
@@ -108,6 +117,30 @@ static bool IsValidEnvValue(const std::string& value)
 }
 #endif // CUSTOM_SANDBOX
 
+static void NotifyMemMgrStatus(bool started)
+{
+#ifdef INIT_SUPPORT_MEMMGR
+    int32_t ret = Memory::MemMgrClient::GetInstance().NotifyProcessStatus(
+        getpid(), DEVICE_INFO_SA_TYPE, started ? DEVICE_INFO_SA_START : DEVICE_INFO_SA_STOP,
+    SYSPARAM_PERMISSION_DENIED);
+    DINFO_LOGI("DeviceInfoService notify memgr %s ret=%{public}d", started ? "start" : "stop",
+    ret);
+#else
+    DINFO_LOGI("DeviceInfoService notify memmgr %s skipped", started ? "start" : "stop");
+#endif
+}
+
+static void SetMemMgrCritical(bool critical)
+{
+#ifdef INIT_SUPPORT_MEMMGR
+    int32_t ret = Memory::MemMgrClient::GetInstance().SetCritical(
+        getpid(), critical, SYSPARAM_DEVICE_SERVICE_ID);
+    DINFO_LOGI("DeviceInfoService set memgr critical=%{public}d ret=%{public}d", critical, ret);
+#else
+    DINFO_LOGI("DeviceInfoService set memmgr critical=%s{public}d skipped", critical);
+#endif
+}
+
 static int UnloadDeviceInfoSa(void)
 {
     {
@@ -122,6 +155,7 @@ static int UnloadDeviceInfoSa(void)
     auto sam = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
     DINFO_CHECK(sam != nullptr, return 0, "GetSystemAbilityManager return null");
 
+    SetMemMgrCritical(false);
     int32_t ret = sam->UnloadSystemAbility(SYSPARAM_DEVICE_SERVICE_ID);
     DINFO_CHECK(ret == ERR_OK, return 0, "UnLoadSystemAbility deviceinfo sa failed");
     return 1;
@@ -668,6 +702,7 @@ void DeviceInfoService::OnStart(void)
     if (!res) {
         DINFO_LOGE("DeviceInfoService Publish failed");
     }
+    AddSystemAbilityListener(MEMORY_MANAGER_SA_ID);
     threadStarted_ = true;
     std::thread([this] {this->ThreadForUnloadSa();}).detach();
 }
@@ -677,6 +712,8 @@ void DeviceInfoService::OnStop(void)
     threadStarted_ = false;
     ClearBoardInfoCache();
     DINFO_LOGI("DeviceInfoService OnStop");
+    SetMemMgrCritical(false);
+    NotifyMemMgrStatus(false);
 }
 
 void DeviceInfoService::ClearBoardInfoCache()
@@ -691,6 +728,24 @@ void DeviceInfoService::ClearBoardInfoCache()
     biosVendorCache_.reset();
     biosVersionCache_.reset();
     biosReleaseDateCache_.reset();
+}
+
+void DeviceInfoService::OnAddSystemAbility(int32_t systemAbilityId, const std::string& deviceId)
+{
+    if (systemAbilityId != MEMORY_MANAGER_SA_ID) {
+        return;
+    }
+    DINFO_LOGI("DeviceInfoService memmgr system ability added");
+    NotifyMemMgrStatus(true);
+    SetMemMgrCritical(true);
+}
+
+void DeviceInfoService::OnRemoveSystemAbility(int32_t systemAbilityId, const std::string& deviceId)
+{
+    if (systemAbilityId != MEMORY_MANAGER_SA_ID) {
+        return;
+    }
+    DINFO_LOGI("DeviceInfoService memmgr system ability removed");
 }
 
 int DeviceInfoService::Dump(int fd, const std::vector<std::u16string>& args)

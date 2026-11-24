@@ -106,4 +106,32 @@ HWTEST_F(DeviceInfoServiceUnitTest, DeviceInfoService_CheckPermission_001, TestS
     bool ret = service.CheckPermission("ohos.permission.sec.ACCESS_UDID");
     EXPECT_FALSE(ret);
 }
+
+HWTEST_F(DeviceInfoServiceUnitTest, DeviceInfoService_OnAddSystemAbility_001, TestSize.Level1)
+{
+    device_info::DeviceInfoService service(SYSPARAM_DEVICE_SERVICE_ID, false);
+    service.OnAddSystemAbility(MEMORY_MANAGER_SA_ID, "");
+    SUCCEED();
+}
+ 
+HWTEST_F(DeviceInfoServiceUnitTest, DeviceInfoService_OnAddSystemAbility_002, TestSize.Level1)
+{
+    device_info::DeviceInfoService service(SYSPARAM_DEVICE_SERVICE_ID, false);
+    service.OnAddSystemAbility(SYSPARAM_DEVICE_SERVICE_ID, "");
+    SUCCEED();
+}
+ 
+HWTEST_F(DeviceInfoServiceUnitTest, DeviceInfoService_OnRemoveSystemAbility_001, TestSize.Level1)
+{
+    device_info::DeviceInfoService service(SYSPARAM_DEVICE_SERVICE_ID, false);
+    service.OnRemoveSystemAbility(MEMORY_MANAGER_SA_ID, "");
+    SUCCEED();
+}
+ 
+HWTEST_F(DeviceInfoServiceUnitTest, DeviceInfoService_OnRemoveSystemAbility_002, TestSize.Level1)
+{
+    device_info::DeviceInfoService service(SYSPARAM_DEVICE_SERVICE_ID, false);
+    service.OnRemoveSystemAbility(SYSPARAM_DEVICE_SERVICE_ID, "");
+    SUCCEED();
+}
 } // namespace init_ut
