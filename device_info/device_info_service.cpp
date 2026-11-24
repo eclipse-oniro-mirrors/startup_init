@@ -124,7 +124,7 @@ static void NotifyMemMgrStatus(bool started)
         getpid(), DEVICE_INFO_SA_TYPE, started ? DEVICE_INFO_SA_START : DEVICE_INFO_SA_STOP,
     SYSPARAM_PERMISSION_DENIED);
     DINFO_LOGI("DeviceInfoService notify memgr %s ret=%{public}d", started ? "start" : "stop",
-    ret);
+        ret);
 #else
     DINFO_LOGI("DeviceInfoService notify memmgr %s skipped", started ? "start" : "stop");
 #endif
