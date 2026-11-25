@@ -17,7 +17,7 @@
 ## 领域速查（本模块特点）
 
 - init 是南向**最宽API面**模块：26个API组横跨进程内C库（libbegetutil族）、SA IPC（3901/3902）、C API/NAPI/CJ/Taihe、CLI与配置声明六类。
-- 导出符号边界以符号清单为唯一真值：`interfaces/innerkits/libbegetutil.versionscript`、`interfaces/innerkits/libsystemparam.versionscript`、`interfaces/innerkits/libbeget_proxy.versionscript`、`interfaces/kits/syscap/deviceinfo_ndk.map`、`interfaces/innerkits/init_module_engine/stub/libinit.stub.json`。
+- 导出符号边界以符号清单为唯一真值：`interfaces/innerkits/libbegetutil.versionscript`、`interfaces/innerkits/libsystemparam.versionscript`、`interfaces/innerkits/libbeget_proxy.versionscript`、`interfaces/kits/syscap/deviceinfo_ndk.map`、`interfaces/innerkits/init_module_engine/stub/libinit.stub.json`。 <!-- wordstool:ignore -->
 - 跨进程面只有本地socket与两个SA（param_watcher 3901、deviceinfoservice 3902）；新增IPC通道属架构红线（见 [../knowledge/architecture.md](../knowledge/architecture.md)）。
 
 ## 与其余知识的关系

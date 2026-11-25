@@ -669,7 +669,7 @@
 
 | 子维度 | 内容 |
 |---|---|
-| 头文件与目标库 | `interfaces/innerkits/include/systemcapability.h`（libbegetutil）；C API版 `interfaces/kits/syscap/include/syscap_ndk.h`（canIUse / OH_IsApiVersionGreaterOrEqual） |
+| 头文件与目标库 | `interfaces/innerkits/include/systemcapability.h`（libbegetutil）；C API版 `interfaces/kits/syscap/include/syscap_ndk.h`（canIUse / OH_IsApiVersionGreaterOrEqual）  <!-- wordstool:ignore --> |
 | 关键方法 | `HasSystemCapability(cap)` 查询设备是否支持指定syscap（如SystemCapability.Xxx.Yyy）；`CheckApiVersionGreaterOrEqual(major, minor, patch)` 当前OS版本不低于给定值 |
 | 数据类型 | syscap字符串标识 |
 | 获取方式 | 直接调用（读参数区构建的syscap集） |
@@ -914,7 +914,7 @@
 | 子维度 | 内容 |
 |---|---|
 | 接口语义 | 设备令牌（attest相关）读写经产品HAL落安全存储；Read/Write为产品实现契约 |
-| 典型调用流程 | 设备认证流程读token→签名上报 |
+| 典型调用流程 | 设备attest流程读token→签名上报 |
 | 前置条件 | 产品已提供 `interfaces/hals/utils/token/hal_token.c` 实现 |
 | 后置状态 | Write持久化（产品侧保证） |
 
@@ -992,16 +992,16 @@
 | IPC接口码/协议 | ioctl（命令宏在头文件） |
 | 测试参考 | 待核实（未发现initsync专属单测目录；以代码审读为准） |
 
-## C API 设备信息与系统能力（deviceinfo_ndk）
+## C API 设备信息与系统能力
 
 ### 接口定义
 
 | 子维度 | 内容 |
 |---|---|
-| 头文件与目标库 | `interfaces/kits/syscap/include/deviceinfo.h`、`interfaces/kits/syscap/include/syscap_ndk.h`（deviceinfo_ndk，`interfaces/kits/syscap/BUILD.gn`，innerapi_tags 值以该文件为准） |
+| 头文件与目标库 | `interfaces/kits/syscap/include/deviceinfo.h`、`interfaces/kits/syscap/include/syscap_ndk.h`（deviceinfo_ndk，`interfaces/kits/syscap/BUILD.gn`，innerapi_tags 值以该文件为准）  <!-- wordstool:ignore --> |
 | 关键方法 | 设备信息：`OH_GetDeviceType`、`OH_GetManufacture`、`OH_GetBrand`、`OH_GetMarketName`、`OH_GetProductSeries`、`OH_GetProductModel`、`OH_GetProductModelAlias`（@since 14）、`OH_GetSoftwareModel`、`OH_GetHardwareModel`、`OH_GetBootloaderVersion`、`OH_GetAbiList`、`OH_GetSecurityPatchTag`、`OH_GetDisplayVersion`、`OH_GetIncrementalVersion`、`OH_GetOsReleaseType`、`OH_GetOSFullName`、`OH_GetSdkApiVersion`、`OH_GetSdkMinorApiVersion`（@since 19）、`OH_GetSdkPatchApiVersion`（@since 19）、`OH_GetFirstApiVersion`、`OH_GetVersionId`、`OH_GetBuildType`、`OH_GetBuildUser`、`OH_GetBuildHost`、`OH_GetBuildTime`、`OH_GetBuildRootHash`、`OH_GetDistributionOS*`（4个）、`OH_GetDiskSN(diskSn)`（@since 26.2.0）、`OH_GetOdid`（@since 26.2.0，线程安全）；syscap：`canIUse(cap)`、`OH_IsApiVersionGreaterOrEqual(major, minor, patch)`（@since 19） |
 | 数据类型 | 全部C函数；syscap SystemCapability.Startup.SystemInfo |
-| 获取方式 | 直接调用（libdeviceinfo_ndk.so链接） |
+| 获取方式 | 直接调用（链接 `interfaces/kits/syscap` 构建的应用C API动态库） |
 
 ### 语义与场景
 
@@ -1009,7 +1009,7 @@
 |---|---|
 | 接口语义 | 三方/系统应用C API侧设备信息查询；OH_GetOdid返回thread-local存储指针（同线程下次调用前有效，调用方不得free）；其余字符串getter返回静态缓冲（头文件明确非线程安全） |
 | 典型调用流程 | C API业务取设备型号/OS版本做适配分支；canIUse做能力判断 |
-| 前置条件 | 链接deviceinfo_ndk库；OH_GetDiskSN需权限 |
+| 前置条件 | 链接应用C API库；OH_GetDiskSN需权限 |
 | 后置状态 | 无 |
 
 ### 规格与约束
@@ -1020,7 +1020,7 @@
 | 错误码 | 字符串getter失败NULL；整数getter失败0或-1（见头文件各注释） |
 | 线程与并发 | OH_GetOdid线程安全；其余getter静态缓冲非线程安全（头文件注释明示） |
 | 容量与配额 | 65字节buffer族（diskSn等） |
-| 稳定性等级 | API评审冻结：导出符号以 `interfaces/kits/syscap/deviceinfo_ndk.map` 为界（35个符号）；@since标注随d.ts走 |
+| 稳定性等级 | API评审冻结：导出符号以 `interfaces/kits/syscap/deviceinfo_ndk.map` 为界（35个符号）；@since标注随d.ts走  <!-- wordstool:ignore --> |
  
 ### 知识关联
 
@@ -1035,7 +1035,7 @@
 | 子维度 | 内容 |
 |---|---|
 | 接口定义 | `interfaces/kits/syscap/include/deviceinfo.h` |
-| 实现入口 | `interfaces/kits/syscap/src/deviceinfo.c`、`interfaces/kits/syscap/src/syscap_ndk.c`、`interfaces/kits/syscap/src/deviceinfo_impl.cpp` |
+| 实现入口 | `interfaces/kits/syscap/src/deviceinfo.c`、`interfaces/kits/syscap/src/syscap_ndk.c`、`interfaces/kits/syscap/src/deviceinfo_impl.cpp`  <!-- wordstool:ignore --> |
 | IPC接口码/协议 | 间接经SA 3902（AclGetDiskSN路径） |
 | 测试参考 | `test/unittest/deviceinfo` |
 
@@ -1075,7 +1075,7 @@
 |---|---|
 | 上游依赖 | libbegetutil、libbeget_proxy、bundle_framework（可选） |
 | 下游影响 | 应用生态参数与设备信息面 |
-| 平级关联 | C API deviceinfo_ndk为C面等价物；taihe/cj为多语言面 |
+| 平级关联 | kits/syscap 的应用C API为C面等价物；taihe/cj为多语言面 |
 
 ### 代码与符号
 
