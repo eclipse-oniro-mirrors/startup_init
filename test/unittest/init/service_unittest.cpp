@@ -1882,9 +1882,9 @@ HWTEST_F(HighPriorityServiceTest, StopAndTermClearHighPriorithFlag, TestSize.Lev
 // ---------------------------------------------------------------------------
 // HandleServiceExit() panic branch (services/init/init_common_service.c).
 // A critical service that crashes within its crash window triggers panic:
-// the reason "panic: <name> exits <n> times" is passed to a registered panic
+// the reason "<name> exits <n> times" is passed to a registered panic
 // command executor, and ExecReboot("panic") is used as fallback when the
-// executor is missing, fails, or the reason cannot be formatted.
+// executor is missing or the reason cannot be formatted.
 // ---------------------------------------------------------------------------
 static constexpr int PANIC_CRASH_TIME_SEC = 240; // crash window upper bound, must be > 0
 static int g_failPanicFormat = 0;    // 1=snprintf_s for the panic reason fails
@@ -1894,10 +1894,12 @@ static std::string g_panicArg0;
 static std::string g_panicArg1;
 
 // Reuse the snprintf_s wrapper provided by test/mock/libs/src/func_wrapper.cpp.
+// Match the panic reason format "<name> exits <n> times" by its stable head
+// so the hook still triggers after the "panic: " prefix was dropped.
 static size_t PanicFormatHook(char *strDest, size_t destMax, size_t count, const char *format, va_list args)
 {
     if ((g_failPanicFormat != 0) && (format != nullptr) &&
-        (strncmp(format, "panic:", strlen("panic:")) == 0)) {
+        (strncmp(format, "%s exits", strlen("%s exits")) == 0)) {
         return static_cast<size_t>(-1);
     }
     return static_cast<size_t>(vsnprintf_s(strDest, destMax, count, format, args));
