@@ -9,7 +9,7 @@
 
 - 导出符号命名：C API沿用既有前缀家族——参数族 Get/Set/Wait/Watch + Parameter、服务控制族 Service*、循环族 LE_*、容器族 OH_HashMap*/OH_List*、钩子族 HookMgr*、模块族 ModuleMgr*、C API族 OH_*；新API必须归入对应家族，不得新造前缀。
 - 头文件放置：对外承诺的声明必须位于 `interfaces/innerkits/include`（含 param/syspara/token/fs_manager 子目录）、`interfaces/innerkits` 各实现子目录的独立头（如 `interfaces/innerkits/control_fd/control_fd.h`）或 `interfaces/kits`（应用面）；服务内部头不得迁入innerkits（依赖方向铁律见 [../knowledge/architecture.md](../knowledge/architecture.md)）。
-- 导出即登记：新增导出符号必须同时修改对应符号清单文件——libbegetutil→ `interfaces/innerkits/libbegetutil.versionscript`、libsystemparam→ `interfaces/innerkits/libsystemparam.versionscript`、libbeget_proxy→ `interfaces/innerkits/libbeget_proxy.versionscript`、C API→ `interfaces/kits/syscap/deviceinfo_ndk.map`、插件stub→ `interfaces/innerkits/init_module_engine/stub/libinit.stub.json`。漏登=符号不可链（默认local:*）。 <!-- wordstool:ignore -->
+- 导出即登记：新增导出符号必须同时修改对应符号清单文件——libbegetutil→ `interfaces/innerkits/libbegetutil.versionscript`、libsystemparam→ `interfaces/innerkits/libsystemparam.versionscript`、libbeget_proxy→ `interfaces/innerkits/libbeget_proxy.versionscript`、C API→ kits/syscap 符号清单文件（由 `interfaces/kits/syscap/BUILD.gn` 指向）、插件stub→ `interfaces/innerkits/init_module_engine/stub/libinit.stub.json`。漏登=符号不可链（默认local:*）。
 
 ## 错误码
 
@@ -28,11 +28,11 @@
 
 ## 兼容性与版本
 
-- **符号边界（本仓最严格约束）**：三个versionscript + deviceinfo_ndk.map + libinit.stub.json 是导出面的唯一真值。既有符号的签名/语义/返回值/错误码变更须兼容性评审（AGENTS明确列为Do-not规则）；删除导出符号=破坏innerapi_tags（libbegetutil/libsystemparam标 chipsetsdk_sp+platformsdk，deviceinfo_ndk 属应用C API类）。 <!-- wordstool:ignore -->
+- **符号边界（本仓最严格约束）**：三个versionscript + kits/syscap 符号清单 + libinit.stub.json 是导出面的唯一真值。既有符号的签名/语义/返回值/错误码变更须兼容性评审（AGENTS明确列为Do-not规则）；删除导出符号=破坏innerapi_tags（libbegetutil/libsystemparam标 chipsetsdk_sp+platformsdk，kits/syscap 库属应用C API类）。
 - **IPC与IDL**：`interfaces/innerkits/IDeviceInfo.idl`、`services/param/watcher/IWatcherManager.idl`、`services/param/watcher/IWatcher.idl` 变更需两侧（proxy/stub生成物）同步重生成并全量编译；方法不得删改签名，新增方法追加在接口尾部。
 - **SA ID同步点**：3901/3902登记两处——本仓sa_profile（`services/param/watcher/sa_profile/param_watcher.json`、`device_info/etc/3902.json`）与跨仓samgr `system_ability_definition.h`（ID常量 PARAM_WATCHER_DISTRIBUTED_SERVICE_ID / SYSPARAM_DEVICE_SERVICE_ID）；新增SA需两侧同步申请。
 - **bootstage枚举**：INIT_BOOTSTAGE值冻结（插件按数值注册），新阶段值追加不重排。
-- **C API/公共API**：d.ts在跨仓interface/sdk_c，本仓头文件@since标注须与d.ts一致；新增C API符号须同时登记 `interfaces/kits/syscap/deviceinfo_ndk.map` 并走API评审。 <!-- wordstool:ignore -->
+- **C API/公共API**：d.ts在跨仓interface/sdk_c，本仓头文件@since标注须与d.ts一致；新增C API符号须同时登记 kits/syscap 符号清单文件并走API评审。
 - **配置格式**：cfg/para/sandbox/ueventd.config字段是新旧镜像共存的启动契约——删除字段或变更语义需评估OTA升级路径；参数加载优先级 system < chipset < sys_prod < chip_prod（对应系统/芯片/系统产品/芯片产品组件目录）不得调整（AGENTS ask-before规则）。
 
 ## syscap与产品适配
@@ -52,7 +52,7 @@
 ### 新增API
 
 - [ ] 声明位置符合"命名与风格"规则；归入既有符号家族与头文件分区
-- [ ] 符号已登记对应符号清单（versionscript / deviceinfo_ndk.map / libinit.stub.json） <!-- wordstool:ignore -->
+- [ ] 符号已登记对应符号清单（versionscript / kits/syscap 符号清单 / libinit.stub.json）
 - [ ] 错误码已在 `interfaces/innerkits/include/syspara/sysparam_errno.h` 或 `interfaces/innerkits/include/param/init_param.h` 或 `interfaces/innerkits/include/init_error.h` 追加
 - [ ] 权限/DAC行/syscap/适配范围已评估并声明（参数DAC、应用权限201、lite隔离）
 - [ ] 模块特有同步点已核对：SA ID两处登记、IDL两侧再生成、INIT_BOOTSTAGE枚举追加、bundle.json hisysevent

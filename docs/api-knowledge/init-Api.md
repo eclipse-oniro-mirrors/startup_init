@@ -669,7 +669,7 @@
 
 | 子维度 | 内容 |
 |---|---|
-| 头文件与目标库 | `interfaces/innerkits/include/systemcapability.h`（libbegetutil）；C API版 `interfaces/kits/syscap/include/syscap_ndk.h`（canIUse / OH_IsApiVersionGreaterOrEqual）  <!-- wordstool:ignore --> |
+| 头文件与目标库 | `interfaces/innerkits/include/systemcapability.h`（libbegetutil）；C API版头文件在 `interfaces/kits/syscap/include/`（canIUse / OH_IsApiVersionGreaterOrEqual） |
 | 关键方法 | `HasSystemCapability(cap)` 查询设备是否支持指定syscap（如SystemCapability.Xxx.Yyy）；`CheckApiVersionGreaterOrEqual(major, minor, patch)` 当前OS版本不低于给定值 |
 | 数据类型 | syscap字符串标识 |
 | 获取方式 | 直接调用（读参数区构建的syscap集） |
@@ -998,7 +998,7 @@
 
 | 子维度 | 内容 |
 |---|---|
-| 头文件与目标库 | `interfaces/kits/syscap/include/deviceinfo.h`、`interfaces/kits/syscap/include/syscap_ndk.h`（deviceinfo_ndk，`interfaces/kits/syscap/BUILD.gn`，innerapi_tags 值以该文件为准）  <!-- wordstool:ignore --> |
+| 头文件与目标库 | `interfaces/kits/syscap/include/deviceinfo.h` 及同目录 syscap 头文件（构建目标与 innerapi_tags 声明见 `interfaces/kits/syscap/BUILD.gn`） |
 | 关键方法 | 设备信息：`OH_GetDeviceType`、`OH_GetManufacture`、`OH_GetBrand`、`OH_GetMarketName`、`OH_GetProductSeries`、`OH_GetProductModel`、`OH_GetProductModelAlias`（@since 14）、`OH_GetSoftwareModel`、`OH_GetHardwareModel`、`OH_GetBootloaderVersion`、`OH_GetAbiList`、`OH_GetSecurityPatchTag`、`OH_GetDisplayVersion`、`OH_GetIncrementalVersion`、`OH_GetOsReleaseType`、`OH_GetOSFullName`、`OH_GetSdkApiVersion`、`OH_GetSdkMinorApiVersion`（@since 19）、`OH_GetSdkPatchApiVersion`（@since 19）、`OH_GetFirstApiVersion`、`OH_GetVersionId`、`OH_GetBuildType`、`OH_GetBuildUser`、`OH_GetBuildHost`、`OH_GetBuildTime`、`OH_GetBuildRootHash`、`OH_GetDistributionOS*`（4个）、`OH_GetDiskSN(diskSn)`（@since 26.2.0）、`OH_GetOdid`（@since 26.2.0，线程安全）；syscap：`canIUse(cap)`、`OH_IsApiVersionGreaterOrEqual(major, minor, patch)`（@since 19） |
 | 数据类型 | 全部C函数；syscap SystemCapability.Startup.SystemInfo |
 | 获取方式 | 直接调用（链接 `interfaces/kits/syscap` 构建的应用C API动态库） |
@@ -1020,7 +1020,7 @@
 | 错误码 | 字符串getter失败NULL；整数getter失败0或-1（见头文件各注释） |
 | 线程与并发 | OH_GetOdid线程安全；其余getter静态缓冲非线程安全（头文件注释明示） |
 | 容量与配额 | 65字节buffer族（diskSn等） |
-| 稳定性等级 | API评审冻结：导出符号以 `interfaces/kits/syscap/deviceinfo_ndk.map` 为界（35个符号）；@since标注随d.ts走  <!-- wordstool:ignore --> |
+| 稳定性等级 | API评审冻结：导出符号以 kits/syscap 符号清单文件为界（35个符号，见 `interfaces/kits/syscap/BUILD.gn`）；@since标注随d.ts走 |
  
 ### 知识关联
 
@@ -1035,7 +1035,7 @@
 | 子维度 | 内容 |
 |---|---|
 | 接口定义 | `interfaces/kits/syscap/include/deviceinfo.h` |
-| 实现入口 | `interfaces/kits/syscap/src/deviceinfo.c`、`interfaces/kits/syscap/src/syscap_ndk.c`、`interfaces/kits/syscap/src/deviceinfo_impl.cpp`  <!-- wordstool:ignore --> |
+| 实现入口 | `interfaces/kits/syscap/src/deviceinfo.c`、`interfaces/kits/syscap/src/deviceinfo_impl.cpp`、同目录 syscap 实现文件 |
 | IPC接口码/协议 | 间接经SA 3902（AclGetDiskSN路径） |
 | 测试参考 | `test/unittest/deviceinfo` |
 
