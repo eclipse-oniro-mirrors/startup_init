@@ -592,7 +592,11 @@ int __wrap_poll(struct pollfd *fds, unsigned long nfds, int timeout)
 
 /*
  * Transparent linker --wrap proxies for the init unittest mock layer.
- * Keep them weak so that a target without a matching -Wl,--wrap= still links.
+ * These weak definitions resolve duplicate-symbol link errors when a target
+ * already provides a strong __wrap_<fn> stub (e.g. mkdir_test_wrapper.c or
+ * remount_stub.cpp): the strong definition wins and the weak one is dropped.
+ * For targets without a matching -Wl,--wrap= flag, unreferenced proxies are
+ * garbage-collected by the linker and the __real_<fn> forward keeps working.
  */
 __attribute__((weak)) int WrapLstat(const char *pathname,
     struct stat *buf) __asm__("__wrap_lstat");
