@@ -1998,7 +1998,7 @@ HWTEST_F(PanicOnCriticalExitTest, Panic_RegisteredExecutor_ExecutesWithReason, T
 
     EXPECT_EQ(g_panicExecCount, 1);
     EXPECT_EQ(g_panicArg0, "panic");
-    EXPECT_EQ(g_panicArg1, "panic: test_panic_registered exits 1 times");
+    EXPECT_EQ(g_panicArg1, "test_panic_registered exits 1 times");
 }
 
 // panic command is not registered: the executor is never called and the
@@ -2014,8 +2014,9 @@ HWTEST_F(PanicOnCriticalExitTest, Panic_CmdNotRegistered_ExecutorNotCalled, Test
     EXPECT_EQ(g_panicExecCount, 0);
 }
 
-// Registered executor returns a failure: the executor ran once before the
-// code falls back to ExecReboot.
+// Registered executor returns a failure: the executor ran once and the
+// code skips the reboot fallback (retries naturally on the next crash
+// because crashCnt is not reset).
 HWTEST_F(PanicOnCriticalExitTest, Panic_ExecutorFailed_ExecutorRanOnce, TestSize.Level1)
 {
     g_registeredCmdId = AddCmdExecutor("panic", PanicExecFailure);

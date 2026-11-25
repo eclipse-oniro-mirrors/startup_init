@@ -1126,14 +1126,16 @@ static void ExecCriticalServicePanic(const Service *service)
 {
     char panicReason[MAX_CMD_CONTENT_LEN + 1] = {0};
     int rc = snprintf_s(panicReason, sizeof(panicReason), sizeof(panicReason) - 1,
-        "panic: %s exits %d times", service->name, service->crashCnt);
+        "%s exits %d times", service->name, service->crashCnt);
     if (rc <= 0) {
         INIT_LOGE("format panic reason failed, rc %d", rc);
         ExecReboot("panic");
         return;
     }
 #ifndef OHOS_LITE
+#ifndef STARTUP_INIT_TEST
     (void)ModuleMgrScan("init/reboot");
+#endif
     const char *panicArgs[] = {"panic", panicReason};
     InitGroupNode *node = GetGroupNode(NODE_TYPE_CMDS, "panic");
     if (node == NULL || node->data.cmd == NULL) {
@@ -1142,11 +1144,15 @@ static void ExecCriticalServicePanic(const Service *service)
         ExecReboot("panic");
         return;
     }
-    // Panic cmd executor is registered
+    // Panic cmd executor is registered. A zero return does not guarantee a
+    // reboot: DoRebootPanic returns 0 in rescue mode without rebooting.
     int execRet = PluginExecCmd("panic", (int)ARRAY_LENGTH(panicArgs), panicArgs);
     if (execRet != 0) {
-        INIT_LOGE("panic cmd exec failed, ret %d, fallback to ExecReboot", execRet);
-        ExecReboot("panic");
+        // Do not fall back to ExecReboot here: it would re-run the same
+        // executor chain without the reason and duplicate reboot side
+        // effects. crashCnt is not reset, so the next crash re-enters
+        // this panic branch and retries naturally.
+        INIT_LOGE("panic cmd exec failed, ret %d, skip reboot fallback", execRet);
     }
 #else
     ExecReboot("panic");
