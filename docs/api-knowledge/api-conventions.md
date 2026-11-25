@@ -7,9 +7,9 @@
 
 ## 命名与风格
 
-- 导出符号命名：C API沿用既有前缀家族——参数族 Get/Set/Wait/Watch + Parameter、服务控制族 Service*、循环族 LE_*、容器族 OH_HashMap*/OH_List*、钩子族 HookMgr*、模块族 ModuleMgr*、NDK族 OH_*；新API必须归入对应家族，不得新造前缀。
+- 导出符号命名：C API沿用既有前缀家族——参数族 Get/Set/Wait/Watch + Parameter、服务控制族 Service*、循环族 LE_*、容器族 OH_HashMap*/OH_List*、钩子族 HookMgr*、模块族 ModuleMgr*、C API族 OH_*；新API必须归入对应家族，不得新造前缀。
 - 头文件放置：对外承诺的声明必须位于 `interfaces/innerkits/include`（含 param/syspara/token/fs_manager 子目录）、`interfaces/innerkits` 各实现子目录的独立头（如 `interfaces/innerkits/control_fd/control_fd.h`）或 `interfaces/kits`（应用面）；服务内部头不得迁入innerkits（依赖方向铁律见 [../knowledge/architecture.md](../knowledge/architecture.md)）。
-- 导出即登记：新增导出符号必须同时修改对应符号清单文件——libbegetutil→ `interfaces/innerkits/libbegetutil.versionscript`、libsystemparam→ `interfaces/innerkits/libsystemparam.versionscript`、libbeget_proxy→ `interfaces/innerkits/libbeget_proxy.versionscript`、NDK→ `interfaces/kits/syscap/deviceinfo_ndk.map`、插件stub→ `interfaces/innerkits/init_module_engine/stub/libinit.stub.json`。漏登=符号不可链（默认local:*）。
+- 导出即登记：新增导出符号必须同时修改对应符号清单文件——libbegetutil→ `interfaces/innerkits/libbegetutil.versionscript`、libsystemparam→ `interfaces/innerkits/libsystemparam.versionscript`、libbeget_proxy→ `interfaces/innerkits/libbeget_proxy.versionscript`、C API→ `interfaces/kits/syscap/deviceinfo_ndk.map`、插件stub→ `interfaces/innerkits/init_module_engine/stub/libinit.stub.json`。漏登=符号不可链（默认local:*）。
 
 ## 错误码
 
@@ -22,22 +22,22 @@
 
 - 参数写权限：新参数前缀必须配DAC行（`services/etc/param/ohos.para.dac`，格式属主:属组:权限[:int]）；三方应用默认仅get/watch——**放宽DAC=提权，属安全评审项**（AGENTS红线）。
 - 服务控制面：`startup.service.ctl` 与 `startup.device.ctl` 前缀权限行不得弱化（servicectrl/powerctrl组）。
-- NDK/NAPI权限：需要应用权限的接口在头文件以permission注释声明（如 `interfaces/kits/syscap/include/deviceinfo.h` 的 ohos.permission.ACCESS_DISK_PHY_INFO），错误码201。
+- C API/NAPI权限：需要应用权限的接口在头文件以permission注释声明（如 `interfaces/kits/syscap/include/deviceinfo.h` 的 ohos.permission.ACCESS_DISK_PHY_INFO），错误码201。
 - fd安全：fd_holder仅允许本服务fd（服务侧校验）；sandbox JSON的mount-bind字段变更影响隔离边界。
 - 敏感信息：UDID/Serial/Token/diskSN类标识不得进普通日志（AGENTS/日志规范）；dump输出按dump_level声明收敛。
 
 ## 兼容性与版本
 
-- **符号边界（本仓最强约束）**：三个versionscript + deviceinfo_ndk.map + libinit.stub.json 是导出面的唯一真值。既有符号的签名/语义/返回值/错误码变更须兼容性评审（AGENTS明确列为Do-not规则）；删除导出符号=破坏innerapi_tags（libbegetutil/libsystemparam标 chipsetsdk_sp+platformsdk，deviceinfo_ndk标ndk）。
+- **符号边界（本仓最严格约束）**：三个versionscript + deviceinfo_ndk.map + libinit.stub.json 是导出面的唯一真值。既有符号的签名/语义/返回值/错误码变更须兼容性评审（AGENTS明确列为Do-not规则）；删除导出符号=破坏innerapi_tags（libbegetutil/libsystemparam标 chipsetsdk_sp+platformsdk，deviceinfo_ndk 属应用C API类）。
 - **IPC与IDL**：`interfaces/innerkits/IDeviceInfo.idl`、`services/param/watcher/IWatcherManager.idl`、`services/param/watcher/IWatcher.idl` 变更需两侧（proxy/stub生成物）同步重生成并全量编译；方法不得删改签名，新增方法追加在接口尾部。
 - **SA ID同步点**：3901/3902登记两处——本仓sa_profile（`services/param/watcher/sa_profile/param_watcher.json`、`device_info/etc/3902.json`）与跨仓samgr `system_ability_definition.h`（ID常量 PARAM_WATCHER_DISTRIBUTED_SERVICE_ID / SYSPARAM_DEVICE_SERVICE_ID）；新增SA需两侧同步申请。
 - **bootstage枚举**：INIT_BOOTSTAGE值冻结（插件按数值注册），新阶段值追加不重排。
-- **NDK/公共API**：d.ts在跨仓interface/sdk_c，本仓头文件@since标注须与d.ts一致；新增NDK符号须同时登记 `interfaces/kits/syscap/deviceinfo_ndk.map` 并走API评审。
+- **C API/公共API**：d.ts在跨仓interface/sdk_c，本仓头文件@since标注须与d.ts一致；新增C API符号须同时登记 `interfaces/kits/syscap/deviceinfo_ndk.map` 并走API评审。
 - **配置格式**：cfg/para/sandbox/ueventd.config字段是新旧镜像共存的启动契约——删除字段或变更语义需评估OTA升级路径；参数加载优先级 system < chipset < sys_prod < chip_prod（对应系统/芯片/系统产品/芯片产品组件目录）不得调整（AGENTS ask-before规则）。
 
 ## syscap与产品适配
 
-- NDK/NAPI设备信息面声明 SystemCapability.Startup.SystemInfo（`interfaces/kits/syscap/include/deviceinfo.h` 各注释）；新增对外接口须带syscap声明。
+- C API/NAPI设备信息面声明 SystemCapability.Startup.SystemInfo（`interfaces/kits/syscap/include/deviceinfo.h` 各注释）；新增对外接口须带syscap声明。
 - 标准系统专用面（seccomp、control_fd、taihe等）在BUILD.gn以 `!defined(ohos_lite)` 条件隔离；lite侧路径（`services/etc_lite` 等）勿混入标准面API。
 - 产品可变数据（token、部分设备标识）经HAL适配（`interfaces/hals/utils/token/hal_token.c`、`interfaces/hals/utils/sys_param/hal_sys_param.c`），不得在公共头中硬编码产品值。
 

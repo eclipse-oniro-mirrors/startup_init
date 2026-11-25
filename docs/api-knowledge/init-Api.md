@@ -88,7 +88,7 @@
 |---|---|
 | 上游依赖 | WorkSpace共享内存布局（`interfaces/innerkits/include/param/sys_param.h` 定义 ParamTrieHeader/WorkSpace） |
 | 下游影响 | 无 |
-| 平级关联 | 与GetParameter等价语义、更快的读路径；高频热点参数（如debug开关）首选 |
+| 平级关联 | 与GetParameter等价语义、更快的读路径；高频热点参数（如debug开关）优先选择 |
 
 ### 代码与符号
 
@@ -172,7 +172,7 @@
 |---|---|
 | 权限与授权 | 无 |
 | 错误码 | GetDevUdid失败返回-1；字符串getter失败返回NULL（由调用方判空） |
-| 线程与并发 | 返回const char*静态缓冲，getter本身并发调用不安全（NDK侧OH_GetOdid注释明确此约束，线程安全版见该组） |
+| 线程与并发 | 返回const char*静态缓冲，getter本身并发调用不安全（C API侧OH_GetOdid注释明确此约束，线程安全版见该组） |
 | 容量与配额 | UDID/Serial缓冲65字节 |
 | 稳定性等级 | 符号清单冻结（全部getter逐一列于 `interfaces/innerkits/libbegetutil.versionscript`） |
 
@@ -182,7 +182,7 @@
 |---|---|
 | 上游依赖 | const参数区；lite场景走 `interfaces/hals/utils/sys_param/hal_sys_param.c` 产品适配 |
 | 下游影响 | 无 |
-| 平级关联 | 与NDK OH_Get*、SA 3902 AclGet*同源；差异见各组"平级关联" |
+| 平级关联 | 与C API OH_Get*、SA 3902 AclGet*同源；差异见各组"平级关联" |
 
 ### 代码与符号
 
@@ -229,7 +229,7 @@
 |---|---|
 | 上游依赖 | samgr按需加载；SA ID 3902登记于 `device_info/etc/3902.json`（ID常量SYSPARAM_DEVICE_SERVICE_ID在跨仓samgr `system_ability_definition.h`） |
 | 下游影响 | 触发deviceinfoservice进程按需拉起（低内存回收策略recycle-strategy） |
-| 平级关联 | 与进程内getter同名语义；与NDK OH_GetOdid（线程安全thread-local版）互补 |
+| 平级关联 | 与进程内getter同名语义；与C API OH_GetOdid（线程安全thread-local版）互补 |
 
 ### 代码与符号
 
@@ -669,7 +669,7 @@
 
 | 子维度 | 内容 |
 |---|---|
-| 头文件与目标库 | `interfaces/innerkits/include/systemcapability.h`（libbegetutil）；NDK版 `interfaces/kits/syscap/include/syscap_ndk.h`（canIUse / OH_IsApiVersionGreaterOrEqual） |
+| 头文件与目标库 | `interfaces/innerkits/include/systemcapability.h`（libbegetutil）；C API版 `interfaces/kits/syscap/include/syscap_ndk.h`（canIUse / OH_IsApiVersionGreaterOrEqual） |
 | 关键方法 | `HasSystemCapability(cap)` 查询设备是否支持指定syscap（如SystemCapability.Xxx.Yyy）；`CheckApiVersionGreaterOrEqual(major, minor, patch)` 当前OS版本不低于给定值 |
 | 数据类型 | syscap字符串标识 |
 | 获取方式 | 直接调用（读参数区构建的syscap集） |
@@ -698,8 +698,8 @@
 | 子维度 | 内容 |
 |---|---|
 | 上游依赖 | syscap参数集（`interfaces/innerkits/syscap/init_syscap.c` 初始化） |
-| 下游影响 | 应用市场分发与NDK canIUse同源 |
-| 平级关联 | NDK组 canIUse 为同一数据的对外面 |
+| 下游影响 | 应用市场分发与C API canIUse同源 |
+| 平级关联 | C API组 canIUse 为同一数据的对外面 |
 
 ### 代码与符号
 
@@ -992,13 +992,13 @@
 | IPC接口码/协议 | ioctl（命令宏在头文件） |
 | 测试参考 | 待核实（未发现initsync专属单测目录；以代码审读为准） |
 
-## NDK 设备信息与系统能力（deviceinfo_ndk）
+## C API 设备信息与系统能力（deviceinfo_ndk）
 
 ### 接口定义
 
 | 子维度 | 内容 |
 |---|---|
-| 头文件与目标库 | `interfaces/kits/syscap/include/deviceinfo.h`、`interfaces/kits/syscap/include/syscap_ndk.h`（deviceinfo_ndk，`interfaces/kits/syscap/BUILD.gn`，innerapi_tags ndk） |
+| 头文件与目标库 | `interfaces/kits/syscap/include/deviceinfo.h`、`interfaces/kits/syscap/include/syscap_ndk.h`（deviceinfo_ndk，`interfaces/kits/syscap/BUILD.gn`，innerapi_tags 值以该文件为准） |
 | 关键方法 | 设备信息：`OH_GetDeviceType`、`OH_GetManufacture`、`OH_GetBrand`、`OH_GetMarketName`、`OH_GetProductSeries`、`OH_GetProductModel`、`OH_GetProductModelAlias`（@since 14）、`OH_GetSoftwareModel`、`OH_GetHardwareModel`、`OH_GetBootloaderVersion`、`OH_GetAbiList`、`OH_GetSecurityPatchTag`、`OH_GetDisplayVersion`、`OH_GetIncrementalVersion`、`OH_GetOsReleaseType`、`OH_GetOSFullName`、`OH_GetSdkApiVersion`、`OH_GetSdkMinorApiVersion`（@since 19）、`OH_GetSdkPatchApiVersion`（@since 19）、`OH_GetFirstApiVersion`、`OH_GetVersionId`、`OH_GetBuildType`、`OH_GetBuildUser`、`OH_GetBuildHost`、`OH_GetBuildTime`、`OH_GetBuildRootHash`、`OH_GetDistributionOS*`（4个）、`OH_GetDiskSN(diskSn)`（@since 26.2.0）、`OH_GetOdid`（@since 26.2.0，线程安全）；syscap：`canIUse(cap)`、`OH_IsApiVersionGreaterOrEqual(major, minor, patch)`（@since 19） |
 | 数据类型 | 全部C函数；syscap SystemCapability.Startup.SystemInfo |
 | 获取方式 | 直接调用（libdeviceinfo_ndk.so链接） |
@@ -1007,9 +1007,9 @@
 
 | 子维度 | 内容 |
 |---|---|
-| 接口语义 | 三方/系统应用NDK侧设备信息查询；OH_GetOdid返回thread-local存储指针（同线程下次调用前有效，调用方不得free）；其余字符串getter返回静态缓冲（头文件明确非线程安全） |
-| 典型调用流程 | NDK业务取设备型号/OS版本做适配分支；canIUse做能力判断 |
-| 前置条件 | 链接ndk库；OH_GetDiskSN需权限 |
+| 接口语义 | 三方/系统应用C API侧设备信息查询；OH_GetOdid返回thread-local存储指针（同线程下次调用前有效，调用方不得free）；其余字符串getter返回静态缓冲（头文件明确非线程安全） |
+| 典型调用流程 | C API业务取设备型号/OS版本做适配分支；canIUse做能力判断 |
+| 前置条件 | 链接deviceinfo_ndk库；OH_GetDiskSN需权限 |
 | 后置状态 | 无 |
 
 ### 规格与约束
@@ -1075,7 +1075,7 @@
 |---|---|
 | 上游依赖 | libbegetutil、libbeget_proxy、bundle_framework（可选） |
 | 下游影响 | 应用生态参数与设备信息面 |
-| 平级关联 | NDK deviceinfo_ndk为C面等价物；taihe/cj为多语言面 |
+| 平级关联 | C API deviceinfo_ndk为C面等价物；taihe/cj为多语言面 |
 
 ### 代码与符号
 

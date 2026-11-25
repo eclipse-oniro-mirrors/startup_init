@@ -1,6 +1,6 @@
 # init API清单
 
-本模块全部对外API面的盘点。init 为南向最宽API面模块：共6类API面（A1/A2/A4/A5/A7/A8）、26个API组，横跨三个层次——进程内C/C++库（libbegetutil族）、跨进程SA契约（param_watcher 3901 / deviceinfoservice 3902）、应用侧NDK/NAPI。
+本模块全部对外API面的盘点。init 为南向最宽API面模块：共6类API面（A1/A2/A4/A5/A7/A8）、26个API组，横跨三个层次——进程内C/C++库（libbegetutil族）、跨进程SA契约（param_watcher 3901 / deviceinfoservice 3902）、应用侧C API/NAPI。
 
 > 源码基线：`70f661a5fc6c4b5fb5d5b1205758d96f8720ca12`（基线日期：2026-11-23）。
 > 每组的契约详情见 [API实体知识](init-Api.md)；本页只回答"有什么、给谁用、多稳定"。
@@ -11,7 +11,7 @@
 |---|---|---|---|---|
 | Inner API（C innerkits，A1） | `interfaces/innerkits/include`、`interfaces/innerkits` 各实现子目录（libbegetutil / libsystemparam / libbeget_proxy / libcontrolfd / libfsmanager_static / seccomp 等） | 系统服务、框架子系统、芯片SDK | 符号清单冻结（versionscript 管控） | 见"各API面明细"第1节 |
 | SA IPC接口（A2） | `interfaces/innerkits/IDeviceInfo.idl`、`services/param/watcher/IWatcherManager.idl`、`services/param/watcher/IWatcher.idl` | 跨进程参数监听方、设备信息查询方 | IDL两侧同步+SA ID跨仓登记 | 见"各API面明细"第2节 |
-| NDK / CAPI（A4） | `interfaces/kits/syscap/include/deviceinfo.h`、`interfaces/kits/syscap/include/syscap_ndk.h`（deviceinfo_ndk） | 三方应用/系统应用（NDK） | API评审冻结 | 见"各API面明细"第3节 |
+| C API / CAPI（A4） | `interfaces/kits/syscap/include/deviceinfo.h`、`interfaces/kits/syscap/include/syscap_ndk.h`（deviceinfo_ndk） | 三方应用/系统应用（C API） | API评审冻结 | 见"各API面明细"第3节 |
 | NAPI / ArkTS / CJ / Taihe（A5） | `interfaces/kits/jskits`、`interfaces/kits/cj`、`interfaces/kits/syscap_ts`、`interfaces/taihe` | 应用（ArkTS/Cangjie）、工具链 | API评审冻结（d.ts在跨仓） | 见"各API面明细"第4节 |
 | CLI / 工具（A7） | `services/begetctl`、`tools/ohos-deviceInfo` | 开发者/调试 | 命令语义稳定 | 见"各API面明细"第5节 |
 | 配置声明格式（A8） | `services/etc`、`services/etc/param`、`services/sandbox`、`ueventd/etc`、sa_profile JSON | 配置编写者/各产品/驱动 | 向后兼容约束 | 见"各API面明细"第6节 |
@@ -55,12 +55,12 @@
 
 SA ID 常量 PARAM_WATCHER_DISTRIBUTED_SERVICE_ID / SYSPARAM_DEVICE_SERVICE_ID 定义于跨仓 samgr `system_ability_definition.h`，本仓以 sa_profile JSON + 常量引用登记。
 
-### 3. NDK / CAPI
+### 3. C API / CAPI
 
 | d.ts / 头文件 | Kit归属 | syscap | 开放级别 | 条目 |
 |---|---|---|---|---|
-| `interfaces/kits/syscap/include/deviceinfo.h`（deviceinfo_ndk，导出符号以 `interfaces/kits/syscap/deviceinfo_ndk.map` 为界） | Basic Services Kit（d.ts在跨仓 interface/sdk_c，登记归属） | SystemCapability.Startup.SystemInfo | 公共API | NDK 设备信息与系统能力（deviceinfo_ndk） |
-| `interfaces/kits/syscap/include/syscap_ndk.h`（canIUse / OH_IsApiVersionGreaterOrEqual） | 同上 | 同上 | 公共API | NDK 设备信息与系统能力（deviceinfo_ndk） |
+| `interfaces/kits/syscap/include/deviceinfo.h`（deviceinfo_ndk，导出符号以 `interfaces/kits/syscap/deviceinfo_ndk.map` 为界） | Basic Services Kit（d.ts在跨仓 interface/sdk_c，登记归属） | SystemCapability.Startup.SystemInfo | 公共API | C API 设备信息与系统能力（deviceinfo_ndk） |
+| `interfaces/kits/syscap/include/syscap_ndk.h`（canIUse / OH_IsApiVersionGreaterOrEqual） | 同上 | 同上 | 公共API | C API 设备信息与系统能力（deviceinfo_ndk） |
 
 ### 4. NAPI / ArkTS / CJ / Taihe
 
@@ -96,7 +96,7 @@ SA ID 常量 PARAM_WATCHER_DISTRIBUTED_SERVICE_ID / SYSPARAM_DEVICE_SERVICE_ID �
 |---|---|---|
 | libbegetutil / libsystemparam（参数、服务控制、utils） | 几乎全部系统子系统（电源、窗口、包管理等均读参数）；innerapi_tags 含 chipsetsdk_sp / platformsdk | versionscript 符号清单（`interfaces/innerkits/libbegetutil.versionscript` 等） |
 | libbeget_proxy（watch / AclGet* / ServiceWatchForStatus） | 需要订阅参数或查询设备标识的系统服务与应用框架 | SA ID（samgr `system_ability_definition.h`）、IDL生成物 |
-| deviceinfo_ndk（NDK） | 三方/系统应用（NDK场景） | d.ts与sdk_c跨仓；`interfaces/kits/syscap/deviceinfo_ndk.map` |
+| deviceinfo_ndk（C API） | 三方/系统应用（C API场景） | d.ts与sdk_c跨仓；`interfaces/kits/syscap/deviceinfo_ndk.map` |
 | jskits / cj / taihe kits | 应用与工具链 | d.ts/接口定义在跨仓 interface/sdk_c（登记归属，不展开） |
 | init_module_engine | `services/modules` 全部插件仓内模块、部分产品插件 | stub符号清单 `interfaces/innerkits/init_module_engine/stub/libinit.stub.json` |
 | seccomp / fs_manager / initsync | appspawn（spawn侧seccomp）、升级子系统（fs_dm/hvb）、芯片侧快速启动 | 策略文件由 `services/modules/seccomp` 生成 |
@@ -106,5 +106,5 @@ SA ID 常量 PARAM_WATCHER_DISTRIBUTED_SERVICE_ID / SYSPARAM_DEVICE_SERVICE_ID �
 
 - **自由演进**：control_fd、token、initsync、基础utils/hashmap/list等纯仓内协作面；fs_manager子库、seccomp加载面随本仓演进（有芯片SDK间接消费，结构性变更需评估）。
 - **符号清单冻结（versionscript管控）**：libbegetutil / libsystemparam / libbeget_proxy / deviceinfo_ndk 的全部导出符号以对应 versionscript/map 文件为边界，增删改导出符号须兼容性评审（AGENTS.md明确不得随意变更签名与错误码枚举）。
-- **需跨仓同步**：SA ID 3901/3902（samgr `system_ability_definition.h`）；IDL接口变更需两侧proxy/stub同步再生成；NDK/NAPI d.ts在跨仓 interface/sdk_c。
+- **需跨仓同步**：SA ID 3901/3902（samgr `system_ability_definition.h`）；IDL接口变更需两侧proxy/stub同步再生成；C API/NAPI d.ts在跨仓 interface/sdk_c。
 - **向后兼容约束（A8）**：cfg/para/sandbox JSON为新旧镜像共存的启动契约，删改字段需兼容旧镜像升级场景；参数DAC弱化属安全回归。
