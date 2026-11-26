@@ -130,4 +130,14 @@ HWTEST_F(DeviceInfoServiceUnitTest, DeviceInfoService_OnRemoveSystemAbility_002,
     device_info::DeviceInfoService service(SYSPARAM_DEVICE_SERVICE_ID, false);
     EXPECT_NO_FATAL_FAILURE(service.OnRemoveSystemAbility(SYSPARAM_DEVICE_SERVICE_ID, ""));
 }
+
+HWTEST_F(DeviceInfoServiceUnitTest, DeviceInfoService_OnStartStop_001, TestSize.Level1)
+{
+    auto service = new (std::nothrow) device_info::DeviceInfoService(SYSPARAM_DEVICE_SERVICE_ID, false);
+    ASSERT_NE(service, nullptr);
+    EXPECT_NO_FATAL_FAILURE(service->OnStart());
+    std::this_thread::sleep_for(std::chrono::seconds(4));
+    EXPECT_NO_FATAL_FAILURE(service->OnStop());
+    EXPECT_EQ(service->GetAbilityState(), SystemAbilityState::NOT_LOADED);
+}
 } // namespace init_ut
