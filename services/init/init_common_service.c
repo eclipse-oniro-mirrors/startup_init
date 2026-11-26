@@ -1128,7 +1128,7 @@ static void ExecCriticalServicePanic(const Service *service)
     int rc = snprintf_s(panicReason, sizeof(panicReason), sizeof(panicReason) - 1,
         "%s exits %d times", service->name, service->crashCnt);
     if (rc <= 0) {
-        INIT_LOGE("format panic reason failed, rc %d", rc);
+        INIT_LOGE("format panic reason failed for %s, rc %d", service->name, rc);
         ExecReboot("panic");
         return;
     }
@@ -1140,15 +1140,17 @@ static void ExecCriticalServicePanic(const Service *service)
     InitGroupNode *node = GetGroupNode(NODE_TYPE_CMDS, "panic");
     if (node == NULL || node->data.cmd == NULL) {
         // Panic cmd executor is not registered, fall back to ExecReboot
-        INIT_LOGE("panic cmd executor not registered, fallback to ExecReboot");
+        INIT_LOGE("panic cmd executor not registered for %s, fallback to ExecReboot", service->name);
         ExecReboot("panic");
         return;
     }
     // Panic cmd executor is registered. A zero return does not guarantee a
     // reboot: DoRebootPanic returns 0 in rescue mode without rebooting.
+    // PluginExecCmd returns only the LAST executor's result, so the "panic"
+    // command must stay single-executor to keep this failure check valid.
     int execRet = PluginExecCmd("panic", (int)ARRAY_LENGTH(panicArgs), panicArgs);
     if (execRet != 0) {
-        INIT_LOGE("panic cmd exec failed, ret %d, fallback to ExecReboot", execRet);
+        INIT_LOGE("panic cmd exec failed for %s, ret %d, fallback to ExecReboot", service->name, execRet);
         ExecReboot("panic");
     }
 #else

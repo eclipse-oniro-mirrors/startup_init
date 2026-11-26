@@ -12,6 +12,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
+/*
+ * Weak --wrap proxies. Each __wrap_* falls back to __real_* when no test hook
+ * is installed. __real_* only exists when the target links with the matching
+ * -Wl,--wrap flag; targets that link this file without a full wrap set rely
+ * on --gc-sections to drop the unused proxies, so any consumer must either
+ * keep --gc-sections enabled or pass the whole wrap set.
+ */
 #include <sys/stat.h>
 #include <sys/ioctl.h>
 #include "func_wrapper.h"
