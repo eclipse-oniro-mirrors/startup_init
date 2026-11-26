@@ -1140,7 +1140,8 @@ static void ExecCriticalServicePanic(const Service *service)
     InitGroupNode *node = GetGroupNode(NODE_TYPE_CMDS, "panic");
     if (node == NULL || node->data.cmd == NULL) {
         // Panic cmd executor is not registered, fall back to ExecReboot
-        INIT_LOGE("panic cmd executor not registered for %s, fallback to ExecReboot", service->name);
+        INIT_LOGE("panic cmd executor not registered for %s, reason: %s, fallback to ExecReboot",
+            service->name, panicReason);
         ExecReboot("panic");
         return;
     }
@@ -1150,7 +1151,8 @@ static void ExecCriticalServicePanic(const Service *service)
     // command must stay single-executor to keep this failure check valid.
     int execRet = PluginExecCmd("panic", (int)ARRAY_LENGTH(panicArgs), panicArgs);
     if (execRet != 0) {
-        INIT_LOGE("panic cmd exec failed for %s, ret %d, fallback to ExecReboot", service->name, execRet);
+        INIT_LOGE("panic cmd exec failed for %s, ret %d, reason: %s, fallback to ExecReboot",
+            service->name, execRet, panicReason);
         ExecReboot("panic");
     }
 #else
