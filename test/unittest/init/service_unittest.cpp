@@ -2017,8 +2017,8 @@ HWTEST_F(PanicOnCriticalExitTest, Panic_CmdNotRegistered_ExecutorNotCalled, Test
 }
 
 // Registered executor returns a failure: the executor ran once and the
-// code skips the reboot fallback (retries naturally on the next crash
-// because crashCnt is not reset).
+// code falls back to ExecReboot (empty under STARTUP_INIT_TEST, so the
+// executor call count is the observable here).
 HWTEST_F(PanicOnCriticalExitTest, Panic_ExecutorFailed_ExecutorRanOnce, TestSize.Level1)
 {
     g_registeredCmdId = AddCmdExecutor("panic", PanicExecFailure);

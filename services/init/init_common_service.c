@@ -1148,11 +1148,8 @@ static void ExecCriticalServicePanic(const Service *service)
     // reboot: DoRebootPanic returns 0 in rescue mode without rebooting.
     int execRet = PluginExecCmd("panic", (int)ARRAY_LENGTH(panicArgs), panicArgs);
     if (execRet != 0) {
-        // Do not fall back to ExecReboot here: it would re-run the same
-        // executor chain without the reason and duplicate reboot side
-        // effects. crashCnt is not reset, so the next crash re-enters
-        // this panic branch and retries naturally.
-        INIT_LOGE("panic cmd exec failed, ret %d, skip reboot fallback", execRet);
+        INIT_LOGE("panic cmd exec failed, ret %d, fallback to ExecReboot", execRet);
+        ExecReboot("panic");
     }
 #else
     ExecReboot("panic");
