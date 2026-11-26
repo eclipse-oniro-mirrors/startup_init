@@ -125,8 +125,6 @@ static void NotifyMemMgrStatus(bool started)
     SYSPARAM_DEVICE_SERVICE_ID);
     DINFO_LOGI("DeviceInfoService notify memgr %s ret=%{public}d", started ? "start" : "stop",
         ret);
-#else
-    DINFO_LOGI("DeviceInfoService notify memmgr %s skipped", started ? "start" : "stop");
 #endif
 }
 
@@ -136,8 +134,6 @@ static void SetMemMgrCritical(bool critical)
     int32_t ret = Memory::MemMgrClient::GetInstance().SetCritical(
         getpid(), critical, SYSPARAM_DEVICE_SERVICE_ID);
     DINFO_LOGI("DeviceInfoService set memgr critical=%{public}d ret=%{public}d", critical, ret);
-#else
-    DINFO_LOGI("DeviceInfoService set memmgr critical=%{public}d skipped", critical);
 #endif
 }
 

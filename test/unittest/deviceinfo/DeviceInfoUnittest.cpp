@@ -489,7 +489,7 @@ HWTEST_F(DeviceInfoUnittest, Init_DeviceInfoServiceMemMgrTest_002, TestSize.Leve
 {
     DeviceInfoServicePtr deviceInfoService = GetDeviceInfoService();
     ASSERT_NE(deviceInfoService, nullptr);
-    deviceInfoService->OnAddSystemAbility(MEMORY_MANAGER_SA_ID, "");
-    deviceInfoService->OnRemoveSystemAbility(MEMORY_MANAGER_SA_ID, "");
+    deviceInfoService->OnAddSystemAbility(SYSPARAM_DEVICE_SERVICE_ID, "");
+    deviceInfoService->OnRemoveSystemAbility(SYSPARAM_DEVICE_SERVICE_ID, "");
 }
 }  // namespace init_ut
