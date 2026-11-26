@@ -505,7 +505,7 @@ ohos_unittest("init_unittest") {
     deps += [ "//base/startup/init/interfaces/innerkits:deviceinfo_proxy" ]
     if (defined(global_parts_info) &&
         (defined(global_parts_info.resourceschedule_memmgr) ||
-         define(global_parts_info.resourceschedule_memmgr_override))) {
+         defined(global_parts_info.resourceschedule_memmgr_override))) {
       external_deps += [ "memmgr:memmgrclient" ]
       defines += [ "INIT_SUPPORT_MEMMGR" ]
     }
