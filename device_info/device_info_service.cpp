@@ -122,7 +122,7 @@ static void NotifyMemMgrStatus(bool started)
 #ifdef INIT_SUPPORT_MEMMGR
     int32_t ret = Memory::MemMgrClient::GetInstance().NotifyProcessStatus(
         getpid(), DEVICE_INFO_SA_TYPE, started ? DEVICE_INFO_SA_START : DEVICE_INFO_SA_STOP,
-    SYSPARAM_PERMISSION_DENIED);
+    SYSPARAM_DEVICE_SERVICE_ID);
     DINFO_LOGI("DeviceInfoService notify memgr %s ret=%{public}d", started ? "start" : "stop",
         ret);
 #else
@@ -137,7 +137,7 @@ static void SetMemMgrCritical(bool critical)
         getpid(), critical, SYSPARAM_DEVICE_SERVICE_ID);
     DINFO_LOGI("DeviceInfoService set memgr critical=%{public}d ret=%{public}d", critical, ret);
 #else
-    DINFO_LOGI("DeviceInfoService set memmgr critical=%s{public}d skipped", critical);
+    DINFO_LOGI("DeviceInfoService set memmgr critical=%{public}d skipped", critical);
 #endif
 }
 

@@ -476,4 +476,20 @@ HWTEST_F(DeviceInfoUnittest, Init_BoardInfoCacheClearTest_001, TestSize.Level1)
 
     deviceInfoService->OnStop();
 }
+
+HWTEST_F(DeviceInfoUnittest, Init_DeviceInfoServiceMemMgrTest_001, TestSize.Level1)
+{
+    DeviceInfoServicePtr deviceInfoService = GetDeviceInfoService();
+    ASSERT_NE(deviceInfoService, nullptr);
+    deviceInfoService->OnAddSystemAbility(MEMORY_MANAGER_SA_ID, "");
+    deviceInfoService->OnRemoveSystemAbility(MEMORY_MANAGER_SA_ID, "");
+}
+
+HWTEST_F(DeviceInfoUnittest, Init_DeviceInfoServiceMemMgrTest_002, TestSize.Level1)
+{
+    DeviceInfoServicePtr deviceInfoService = GetDeviceInfoService();
+    ASSERT_NE(deviceInfoService, nullptr);
+    deviceInfoService->OnAddSystemAbility(MEMORY_MANAGER_SA_ID, "");
+    deviceInfoService->OnRemoveSystemAbility(MEMORY_MANAGER_SA_ID, "");
+}
 }  // namespace init_ut
