@@ -212,6 +212,11 @@ int32_t WatcherManager::AddWatcher(const std::string &keyPrefix, uint32_t remote
     return 0;
 }
 
+int32_t WatcherManager::AddWatcherInImage(const std::string &keyPrefix, uint32_t remoteWatcherId)
+{
+    return AddWatcher(keyPrefix, remoteWatcherId);
+}
+
 int32_t WatcherManager::DelWatcher(const std::string &keyPrefix, uint32_t remoteWatcherId)
 {
     std::lock_guard<std::mutex> lock(watcherMutex_);

@@ -39,6 +39,7 @@ public:
     int32_t AddWatcher(const std::string &keyPrefix, ParameterChangePtr callback, void *context);
     int32_t DelWatcher(const std::string &keyPrefix, ParameterChangePtr callback, void *context);
     void ReAddWatcher(void);
+    int32_t AddWatcherInImage(const std::string &keyPrefix, ParameterChangePtr callback, void *context);
 private:
     class ParameterChangeListener {
     public:

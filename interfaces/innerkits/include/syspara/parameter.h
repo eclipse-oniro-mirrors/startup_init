@@ -225,6 +225,7 @@ const char *GetDistributionOSVersion(void);
 int GetDistributionOSApiVersion(void);
 const char *GetDistributionOSApiName(void);
 const char *GetDistributionOSReleaseType(void);
+int WatchParameterInImage(const char *keyprefix, ParameterChgPtr callback, void *context);
 
 #ifdef __cplusplus
 #if __cplusplus

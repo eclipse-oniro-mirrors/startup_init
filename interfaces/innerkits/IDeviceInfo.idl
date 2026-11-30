@@ -16,7 +16,7 @@
 option_stub_hooks on;
 
 interface OHOS.device_info.IDeviceInfo {
-    void GetUdid([out] String udid);
+    [customMsgOption flags=MessageOption::TF_IMAGE] void GetUdid([out] String udid);
     void GetSerialID([out] String serialid);
     void GetDiskSN([out] String disksn);
     void GetCpuId([out] String cpuid);

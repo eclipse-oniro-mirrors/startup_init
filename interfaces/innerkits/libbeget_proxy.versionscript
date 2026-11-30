@@ -32,6 +32,8 @@
     SystemWatchParameter;
     WatchParameter;
     RemoveParameterWatcher;
+    SystemWatchParameterInImage;
+    WatchParameterInImage;
   local:
     *;
 };
