@@ -33,6 +33,42 @@ namespace OHOS {
 
 static constexpr uint32_t LOCAL_AREA_SIZE = 8192;
 static constexpr uint32_t FUNC_COUNT = 9;
+
+static constexpr int READ_WRITE = 0;
+static constexpr int READ_ONLY = 1;
+
+static constexpr uint8_t GET_PARAM_MAX_LEN_SCN_COUNT = 5;
+static constexpr uint8_t INIT_WORKSPACE_SCN_COUNT = 5;
+static constexpr uint8_t CLOSE_WORKSPACE_SCN_COUNT = 4;
+static constexpr uint8_t ADD_TRIE_NODE_SCN_COUNT = 5;
+static constexpr uint8_t ADD_PARAM_SECURITY_SCN_COUNT = 4;
+static constexpr uint8_t ADD_PARAM_NODE_SCN_COUNT = 6;
+static constexpr uint8_t GET_PARAM_NODE_SCN_COUNT = 3;
+static constexpr uint8_t ADD_PARAM_ENTRY_SCN_COUNT = 3;
+static constexpr uint8_t ADD_SECURITY_LABEL_SCN_COUNT = 5;
+
+static constexpr uint16_t MODE_RW_OWNER_GROUP = 0660;
+static constexpr uint16_t MODE_RWX_GROUP_READ = 0774;
+static constexpr uint16_t MODE_RW_OWNER_READ = 0644;
+
+static constexpr uid_t TEST_UID_SYSTEM = 1000;
+static constexpr uid_t TEST_UID_SECONDARY = 2000;
+static constexpr uint32_t SMALL_SPACE_SIZE = 1024;
+static constexpr uint32_t LONG_VAL_BUF_SIZE = 200;
+static constexpr uint32_t FUZZ_NAME_MAX_LEN = 32;
+static constexpr uint32_t ALPHA_COUNT = 26;
+static constexpr uint32_t INVALID_INDEX_OFFSET = 10;
+static constexpr uint32_t INVALID_SPACE_SIZE = 1;
+static constexpr uint32_t ROOT_KEY_LEN = 1;
+static constexpr uint32_t NULL_TERM_LEN = 1;
+static constexpr uint32_t INITIAL_NODE_COUNT = 1;
+static constexpr uint32_t SINGLE_MEMBER_NUM = 1;
+static constexpr uint32_t FIRST_MEMBER_INDEX = 0;
+static constexpr uint8_t PARAM_TYPE_OUT_OF_RANGE = 3;
+static constexpr size_t MIN_DATA_LEN = 2;
+static constexpr size_t SELECTOR_BYTE_SIZE = 1;
+static constexpr size_t DEFAULT_NAME_LEN = 8;
+
 static bool g_envInited = false;
 
 static WorkSpace *AllocBareWorkSpace(const char *name)
@@ -50,6 +86,18 @@ static WorkSpace *AllocBareWorkSpace(const char *name)
     return ws;
 }
 
+static void InitRootNode(ParamTrieHeader *area)
+{
+    uint32_t rootLen = PARAM_ALIGN(sizeof(ParamTrieNode) + ROOT_KEY_LEN + NULL_TERM_LEN);
+    ParamTrieNode *root = (ParamTrieNode *)area->data;
+    root->length = ROOT_KEY_LEN;
+    root->key[0] = '#';
+    root->key[ROOT_KEY_LEN] = '\0';
+    area->firstNode = 0;
+    area->currOffset = rootLen;
+    area->trieNodeCount = INITIAL_NODE_COUNT;
+}
+
 static WorkSpace *CreateLocalWS(const char *name, uint32_t areaSize)
 {
     WorkSpace *ws = AllocBareWorkSpace(name);
@@ -63,19 +111,7 @@ static WorkSpace *CreateLocalWS(const char *name, uint32_t areaSize)
     }
     ws->area->dataSize = areaSize - sizeof(ParamTrieHeader);
     ws->area->currOffset = 0;
-    uint32_t rootLen = PARAM_ALIGN(sizeof(ParamTrieNode) + 1 + 1);
-    ParamTrieNode *root = (ParamTrieNode *)ws->area->data;
-    root->length = 1;
-    root->key[0] = '#';
-    root->key[1] = '\0';
-    root->left = 0;
-    root->right = 0;
-    root->child = 0;
-    root->dataIndex = 0;
-    root->labelIndex = 0;
-    ws->area->firstNode = 0;
-    ws->area->currOffset = rootLen;
-    ws->area->trieNodeCount = 1;
+    InitRootNode(ws->area);
     PARAM_SET_FLAG(ws->flags, WORKSPACE_FLAGS_INIT);
     return ws;
 }
@@ -103,14 +139,7 @@ static void EnsureWorkSpaceArea(WorkSpace *ws, uint32_t areaSize)
     }
     ws->area->dataSize = areaSize - sizeof(ParamTrieHeader);
     ws->area->currOffset = 0;
-    uint32_t rootLen = PARAM_ALIGN(sizeof(ParamTrieNode) + 1 + 1);
-    ParamTrieNode *root = (ParamTrieNode *)ws->area->data;
-    root->length = 1;
-    root->key[0] = '#';
-    root->key[1] = '\0';
-    ws->area->firstNode = 0;
-    ws->area->currOffset = rootLen;
-    ws->area->trieNodeCount = 1;
+    InitRootNode(ws->area);
     PARAM_SET_FLAG(ws->flags, WORKSPACE_FLAGS_INIT);
 }
 
@@ -120,16 +149,13 @@ static void InitEnv()
         return;
     }
     g_envInited = true;
-
     mkdir(STARTUP_INIT_UT_PATH, S_IRWXU | S_IRWXG | S_IRWXO);
     char path[FILENAME_LEN_MAX] = {0};
-    snprintf(path, sizeof(path), "%s/dev", STARTUP_INIT_UT_PATH);
+    (void)snprintf_s(path, sizeof(path), sizeof(path) - 1, "%s/dev", STARTUP_INIT_UT_PATH);
     mkdir(path, S_IRWXU | S_IRWXG | S_IRWXO);
-    snprintf(path, sizeof(path), "%s/dev/__parameters__", STARTUP_INIT_UT_PATH);
+    (void)snprintf_s(path, sizeof(path), sizeof(path) - 1, "%s/dev/__parameters__", STARTUP_INIT_UT_PATH);
     mkdir(path, S_IRWXU | S_IRWXG | S_IRWXO);
-
-    InitParamWorkSpace(0, nullptr);
-
+    InitParamWorkSpace(READ_WRITE, nullptr);
     ParamWorkSpace *ps = GetParamWorkSpace();
     if (ps == nullptr) {
         return;
@@ -168,32 +194,52 @@ static void InitEnv()
 
 static void FuzzGetParamMaxLen(const uint8_t *data, size_t size)
 {
-    uint8_t type = (size > 0) ? data[0] % 5 : 0;
+    uint8_t type = (size > 0) ? data[0] % GET_PARAM_MAX_LEN_SCN_COUNT : 0;
     (void)GetParamMaxLen(type);
-    (void)GetParamMaxLen(0);
-    (void)GetParamMaxLen(1);
-    (void)GetParamMaxLen(2);
-    (void)GetParamMaxLen(3);
+    (void)GetParamMaxLen(PARAM_TYPE_STRING);
+    (void)GetParamMaxLen(PARAM_TYPE_INT);
+    (void)GetParamMaxLen(PARAM_TYPE_BOOL);
+    (void)GetParamMaxLen(PARAM_TYPE_OUT_OF_RANGE);
+}
+
+static void IwsCaseAlreadyInit()
+{
+    WorkSpace *ws = GetWorkSpace(WORKSPACE_INDEX_DAC);
+    if (ws != nullptr) {
+        (void)InitWorkSpace(ws, READ_WRITE, ws->spaceSize);
+    }
+}
+
+static void IwsCaseReadOnly()
+{
+    WorkSpace *ws = AllocBareWorkSpace("fuzz_iws_rw");
+    if (ws == nullptr) {
+        return;
+    }
+    int ret = InitWorkSpace(ws, READ_WRITE, PARAM_WORKSPACE_DEF);
+    if (ret == 0) {
+        CloseWorkSpace(ws);
+        ws->flags = 0;
+        (void)InitWorkSpace(ws, READ_ONLY, PARAM_WORKSPACE_DEF);
+        CloseWorkSpace(ws);
+    }
+    FreeLocalWS(ws);
 }
 
 static void FuzzInitWorkSpace(const uint8_t *data, size_t size)
 {
-    uint8_t scenario = (size > 0) ? data[0] % 5 : 0;
+    uint8_t scenario = (size > 0) ? data[0] % INIT_WORKSPACE_SCN_COUNT : 0;
     switch (scenario) {
         case 0:
-            (void)InitWorkSpace(nullptr, 0, 1024);
+            (void)InitWorkSpace(nullptr, READ_WRITE, SMALL_SPACE_SIZE);
             break;
-        case 1: {
-            WorkSpace *ws = GetWorkSpace(WORKSPACE_INDEX_DAC);
-            if (ws != nullptr) {
-                (void)InitWorkSpace(ws, 0, ws->spaceSize);
-            }
+        case 1:
+            IwsCaseAlreadyInit();
             break;
-        }
         case 2: {
             WorkSpace *ws = AllocBareWorkSpace("fuzz_iws_small");
             if (ws != nullptr) {
-                (void)InitWorkSpace(ws, 0, 1);
+                (void)InitWorkSpace(ws, READ_WRITE, INVALID_SPACE_SIZE);
                 FreeLocalWS(ws);
             }
             break;
@@ -201,7 +247,7 @@ static void FuzzInitWorkSpace(const uint8_t *data, size_t size)
         case 3: {
             WorkSpace *ws = AllocBareWorkSpace("fuzz_iws_rw");
             if (ws != nullptr) {
-                int ret = InitWorkSpace(ws, 0, PARAM_WORKSPACE_DEF);
+                int ret = InitWorkSpace(ws, READ_WRITE, PARAM_WORKSPACE_DEF);
                 if (ret == 0) {
                     CloseWorkSpace(ws);
                 }
@@ -209,20 +255,9 @@ static void FuzzInitWorkSpace(const uint8_t *data, size_t size)
             }
             break;
         }
-        case 4: {
-            WorkSpace *ws = AllocBareWorkSpace("fuzz_iws_rw");
-            if (ws != nullptr) {
-                int ret = InitWorkSpace(ws, 0, PARAM_WORKSPACE_DEF);
-                if (ret == 0) {
-                    CloseWorkSpace(ws);
-                    ws->flags = 0;
-                    (void)InitWorkSpace(ws, 1, PARAM_WORKSPACE_DEF);
-                    CloseWorkSpace(ws);
-                }
-                FreeLocalWS(ws);
-            }
+        case 4:
+            IwsCaseReadOnly();
             break;
-        }
         default:
             break;
     }
@@ -230,7 +265,7 @@ static void FuzzInitWorkSpace(const uint8_t *data, size_t size)
 
 static void FuzzCloseWorkSpace(const uint8_t *data, size_t size)
 {
-    uint8_t scenario = (size > 0) ? data[0] % 4 : 0;
+    uint8_t scenario = (size > 0) ? data[0] % CLOSE_WORKSPACE_SCN_COUNT : 0;
     switch (scenario) {
         case 0:
             CloseWorkSpace(nullptr);
@@ -256,7 +291,7 @@ static void FuzzCloseWorkSpace(const uint8_t *data, size_t size)
         case 3: {
             WorkSpace *ws = AllocBareWorkSpace("fuzz_cws_full");
             if (ws != nullptr) {
-                int ret = InitWorkSpace(ws, 0, PARAM_WORKSPACE_DEF);
+                int ret = InitWorkSpace(ws, READ_WRITE, PARAM_WORKSPACE_DEF);
                 if (ret == 0) {
                     CloseWorkSpace(ws);
                 }
@@ -269,58 +304,131 @@ static void FuzzCloseWorkSpace(const uint8_t *data, size_t size)
     }
 }
 
+static void AtnCaseNoInit()
+{
+    WorkSpace *ws = AllocBareWorkSpace("fuzz_atn_noinit");
+    if (ws != nullptr) {
+        const char *key = "a.b";
+        (void)AddTrieNode(ws, key, strlen(key));
+        FreeLocalWS(ws);
+    }
+}
+
+static void AtnCaseSingle()
+{
+    WorkSpace *ws = CreateLocalWS("fuzz_atn_single", LOCAL_AREA_SIZE);
+    if (ws == nullptr) {
+        return;
+    }
+    const char *k1 = "key1";
+    const char *k2 = "key2";
+    (void)AddTrieNode(ws, k1, strlen(k1));
+    (void)AddTrieNode(ws, k2, strlen(k2));
+    (void)AddTrieNode(ws, k1, strlen(k1));
+    FreeLocalWS(ws);
+}
+
+static void AtnCaseMulti()
+{
+    WorkSpace *ws = CreateLocalWS("fuzz_atn_multi", LOCAL_AREA_SIZE);
+    if (ws == nullptr) {
+        return;
+    }
+    const char *k1 = "a.b.c";
+    const char *k2 = "a.b.d";
+    const char *k3 = "x.y.z";
+    (void)AddTrieNode(ws, k1, strlen(k1));
+    (void)AddTrieNode(ws, k2, strlen(k2));
+    (void)AddTrieNode(ws, k1, strlen(k1));
+    (void)AddTrieNode(ws, k3, strlen(k3));
+    FreeLocalWS(ws);
+}
+
 static void FuzzAddTrieNode(const uint8_t *data, size_t size)
 {
-    uint8_t scenario = (size > 0) ? data[0] % 5 : 0;
+    uint8_t scenario = (size > 0) ? data[0] % ADD_TRIE_NODE_SCN_COUNT : 0;
     switch (scenario) {
         case 0:
             (void)AddTrieNode(nullptr, nullptr, 0);
             break;
-        case 1: {
-            WorkSpace *ws = AllocBareWorkSpace("fuzz_atn_noinit");
-            if (ws != nullptr) {
-                (void)AddTrieNode(ws, "a.b", 3);
-                FreeLocalWS(ws);
-            }
+        case 1:
+            AtnCaseNoInit();
             break;
-        }
         case 2: {
             WorkSpace *ws = CreateLocalWS("fuzz_atn_dot", LOCAL_AREA_SIZE);
             if (ws != nullptr) {
-                (void)AddTrieNode(ws, ".", 1);
+                const char *key = ".";
+                (void)AddTrieNode(ws, key, strlen(key));
                 FreeLocalWS(ws);
             }
             break;
         }
-        case 3: {
-            WorkSpace *ws = CreateLocalWS("fuzz_atn_single", LOCAL_AREA_SIZE);
-            if (ws != nullptr) {
-                (void)AddTrieNode(ws, "key1", 4);
-                (void)AddTrieNode(ws, "key2", 4);
-                (void)AddTrieNode(ws, "key1", 4);
-                FreeLocalWS(ws);
-            }
+        case 3:
+            AtnCaseSingle();
             break;
-        }
-        case 4: {
-            WorkSpace *ws = CreateLocalWS("fuzz_atn_multi", LOCAL_AREA_SIZE);
-            if (ws != nullptr) {
-                (void)AddTrieNode(ws, "a.b.c", 5);
-                (void)AddTrieNode(ws, "a.b.d", 5);
-                (void)AddTrieNode(ws, "a.b.c", 5);
-                (void)AddTrieNode(ws, "x.y.z", 5);
-                FreeLocalWS(ws);
-            }
+        case 4:
+            AtnCaseMulti();
             break;
-        }
         default:
             break;
     }
 }
 
+static void ApsnCaseNoInit()
+{
+    WorkSpace *ws = AllocBareWorkSpace("fuzz_apsn_noinit");
+    if (ws == nullptr) {
+        return;
+    }
+    ParamAuditData audit = {};
+    audit.name = "test.sec";
+    audit.dacData.uid = DAC_DEFAULT_USER;
+    audit.dacData.gid = DAC_DEFAULT_GROUP;
+    audit.dacData.mode = DAC_ALL_PERMISSION;
+    audit.dacData.paramType = PARAM_TYPE_STRING;
+    audit.memberNum = 0;
+    (void)AddParamSecurityNode(ws, &audit);
+    FreeLocalWS(ws);
+}
+
+static void ApsnCaseNoMember()
+{
+    WorkSpace *ws = CreateLocalWS("fuzz_apsn_nomember", LOCAL_AREA_SIZE);
+    if (ws == nullptr) {
+        return;
+    }
+    ParamAuditData audit = {};
+    audit.name = "test.sec";
+    audit.dacData.uid = TEST_UID_SYSTEM;
+    audit.dacData.gid = TEST_UID_SYSTEM;
+    audit.dacData.mode = MODE_RW_OWNER_GROUP;
+    audit.dacData.paramType = PARAM_TYPE_INT;
+    audit.memberNum = 0;
+    (void)AddParamSecurityNode(ws, &audit);
+    FreeLocalWS(ws);
+}
+
+static void ApsnCaseWithMember()
+{
+    WorkSpace *ws = CreateLocalWS("fuzz_apsn_member", LOCAL_AREA_SIZE);
+    if (ws == nullptr) {
+        return;
+    }
+    ParamAuditData audit = {};
+    audit.name = "test.sec";
+    audit.dacData.uid = DAC_DEFAULT_USER;
+    audit.dacData.gid = DAC_DEFAULT_GROUP;
+    audit.dacData.mode = MODE_RWX_GROUP_READ;
+    audit.dacData.paramType = PARAM_TYPE_BOOL;
+    audit.memberNum = SINGLE_MEMBER_NUM;
+    audit.members[FIRST_MEMBER_INDEX] = TEST_UID_SYSTEM;
+    (void)AddParamSecurityNode(ws, &audit);
+    FreeLocalWS(ws);
+}
+
 static void FuzzAddParamSecurityNode(const uint8_t *data, size_t size)
 {
-    uint8_t scenario = (size > 0) ? data[0] % 4 : 0;
+    uint8_t scenario = (size > 0) ? data[0] % ADD_PARAM_SECURITY_SCN_COUNT : 0;
     switch (scenario) {
         case 0: {
             WorkSpace *ws = CreateLocalWS("fuzz_apsn_valid", LOCAL_AREA_SIZE);
@@ -330,114 +438,118 @@ static void FuzzAddParamSecurityNode(const uint8_t *data, size_t size)
             }
             break;
         }
-        case 1: {
-            WorkSpace *ws = AllocBareWorkSpace("fuzz_apsn_noinit");
-            if (ws != nullptr) {
-                ParamAuditData audit = {};
-                audit.name = "test.sec";
-                audit.dacData.uid = 0;
-                audit.dacData.gid = 0;
-                audit.dacData.mode = 0777;
-                audit.dacData.paramType = PARAM_TYPE_STRING;
-                audit.memberNum = 0;
-                (void)AddParamSecurityNode(ws, &audit);
-                FreeLocalWS(ws);
-            }
+        case 1:
+            ApsnCaseNoInit();
             break;
-        }
-        case 2: {
-            WorkSpace *ws = CreateLocalWS("fuzz_apsn_nomember", LOCAL_AREA_SIZE);
-            if (ws != nullptr) {
-                ParamAuditData audit = {};
-                audit.name = "test.sec";
-                audit.dacData.uid = 1000;
-                audit.dacData.gid = 1000;
-                audit.dacData.mode = 0660;
-                audit.dacData.paramType = PARAM_TYPE_INT;
-                audit.memberNum = 0;
-                (void)AddParamSecurityNode(ws, &audit);
-                FreeLocalWS(ws);
-            }
+        case 2:
+            ApsnCaseNoMember();
             break;
-        }
-        case 3: {
-            WorkSpace *ws = CreateLocalWS("fuzz_apsn_member", LOCAL_AREA_SIZE);
-            if (ws != nullptr) {
-                ParamAuditData audit = {};
-                audit.name = "test.sec";
-                audit.dacData.uid = 0;
-                audit.dacData.gid = 0;
-                audit.dacData.mode = 0774;
-                audit.dacData.paramType = PARAM_TYPE_BOOL;
-                audit.memberNum = 1;
-                audit.members[0] = 1000;
-                (void)AddParamSecurityNode(ws, &audit);
-                FreeLocalWS(ws);
-            }
+        case 3:
+            ApsnCaseWithMember();
             break;
-        }
         default:
             break;
     }
 }
 
+static void ApnCaseBigVal()
+{
+    WorkSpace *ws = CreateLocalWS("fuzz_apn_bigval", LOCAL_AREA_SIZE);
+    if (ws == nullptr) {
+        return;
+    }
+    const char *key = "key";
+    const char *val = "val";
+    (void)AddParamNode(ws, PARAM_TYPE_STRING, key, strlen(key), val,
+        PARAM_CONST_VALUE_LEN_MAX, LOAD_PARAM_NORMAL);
+    FreeLocalWS(ws);
+}
+
+static void ApnCaseNoInit()
+{
+    WorkSpace *ws = CreateLocalWS("fuzz_apn_noinit", LOCAL_AREA_SIZE);
+    if (ws == nullptr) {
+        return;
+    }
+    ws->flags = 0;
+    const char *key = "key";
+    const char *val = "val";
+    (void)AddParamNode(ws, PARAM_TYPE_STRING, key, strlen(key), val,
+        strlen(val), LOAD_PARAM_NORMAL);
+    FreeLocalWS(ws);
+}
+
+static void ApnCaseLong()
+{
+    WorkSpace *ws = CreateLocalWS("fuzz_apn_long", LOCAL_AREA_SIZE);
+    if (ws == nullptr) {
+        return;
+    }
+    char longVal[LONG_VAL_BUF_SIZE];
+    if (memset_s(longVal, sizeof(longVal), 'B', sizeof(longVal) - 1) != EOK) {
+        FreeLocalWS(ws);
+        return;
+    }
+    longVal[sizeof(longVal) - 1] = '\0';
+    const char *key = "const.test";
+    (void)AddParamNode(ws, PARAM_TYPE_STRING, key, strlen(key), longVal,
+        strlen(longVal), LOAD_PARAM_NORMAL);
+    FreeLocalWS(ws);
+}
+
+static void ApnCasePersist()
+{
+    WorkSpace *ws = CreateLocalWS("fuzz_apn_persist", LOCAL_AREA_SIZE);
+    if (ws == nullptr) {
+        return;
+    }
+    const char *key = "persist.test";
+    const char *val = "100";
+    (void)AddParamNode(ws, PARAM_TYPE_INT, key, strlen(key), val,
+        strlen(val), LOAD_PARAM_PERSIST);
+    FreeLocalWS(ws);
+}
+
 static void FuzzAddParamNode(const uint8_t *data, size_t size)
 {
-    uint8_t scenario = (size > 0) ? data[0] % 6 : 0;
+    uint8_t scenario = (size > 0) ? data[0] % ADD_PARAM_NODE_SCN_COUNT : 0;
     switch (scenario) {
         case 0: {
             WorkSpace *ws = CreateLocalWS("fuzz_apn_null", LOCAL_AREA_SIZE);
             if (ws != nullptr) {
-                (void)AddParamNode(ws, 0, nullptr, 0, "val", 3, 0);
-                (void)AddParamNode(ws, 0, "key", 3, nullptr, 0, 0);
+                const char *val = "val";
+                (void)AddParamNode(ws, PARAM_TYPE_STRING, nullptr, 0, val,
+                    strlen(val), LOAD_PARAM_NORMAL);
+                const char *key = "key";
+                (void)AddParamNode(ws, PARAM_TYPE_STRING, key, strlen(key),
+                    nullptr, 0, LOAD_PARAM_NORMAL);
                 FreeLocalWS(ws);
             }
             break;
         }
-        case 1: {
-            WorkSpace *ws = CreateLocalWS("fuzz_apn_bigval", LOCAL_AREA_SIZE);
-            if (ws != nullptr) {
-                (void)AddParamNode(ws, 0, "key", 3, "val", PARAM_CONST_VALUE_LEN_MAX, 0);
-                FreeLocalWS(ws);
-            }
+        case 1:
+            ApnCaseBigVal();
             break;
-        }
-        case 2: {
-            WorkSpace *ws = CreateLocalWS("fuzz_apn_noinit", LOCAL_AREA_SIZE);
-            if (ws != nullptr) {
-                ws->flags = 0;
-                (void)AddParamNode(ws, 0, "key", 3, "val", 3, 0);
-                FreeLocalWS(ws);
-            }
+        case 2:
+            ApnCaseNoInit();
             break;
-        }
         case 3: {
             WorkSpace *ws = CreateLocalWS("fuzz_apn_short", LOCAL_AREA_SIZE);
             if (ws != nullptr) {
-                (void)AddParamNode(ws, PARAM_TYPE_STRING, "test.key", 8, "value1", 6, 0);
+                const char *key = "test.key";
+                const char *val = "value1";
+                (void)AddParamNode(ws, PARAM_TYPE_STRING, key, strlen(key),
+                    val, strlen(val), LOAD_PARAM_NORMAL);
                 FreeLocalWS(ws);
             }
             break;
         }
-        case 4: {
-            WorkSpace *ws = CreateLocalWS("fuzz_apn_long", LOCAL_AREA_SIZE);
-            if (ws != nullptr) {
-                char longVal[200];
-                memset(longVal, 'B', sizeof(longVal) - 1);
-                longVal[sizeof(longVal) - 1] = '\0';
-                (void)AddParamNode(ws, PARAM_TYPE_STRING, "const.test", 10, longVal, strlen(longVal), 0);
-                FreeLocalWS(ws);
-            }
+        case 4:
+            ApnCaseLong();
             break;
-        }
-        case 5: {
-            WorkSpace *ws = CreateLocalWS("fuzz_apn_persist", LOCAL_AREA_SIZE);
-            if (ws != nullptr) {
-                (void)AddParamNode(ws, PARAM_TYPE_INT, "persist.test", 12, "100", 3, LOAD_PARAM_PERSIST);
-                FreeLocalWS(ws);
-            }
+        case 5:
+            ApnCasePersist();
             break;
-        }
         default:
             break;
     }
@@ -445,13 +557,14 @@ static void FuzzAddParamNode(const uint8_t *data, size_t size)
 
 static void FuzzGetParamNode(const uint8_t *data, size_t size)
 {
-    uint8_t scenario = (size > 0) ? data[0] % 3 : 0;
+    uint8_t scenario = (size > 0) ? data[0] % GET_PARAM_NODE_SCN_COUNT : 0;
     switch (scenario) {
         case 0:
-            (void)GetParamNode(WORKSPACE_INDEX_BASE + 10, "nonexistent");
+            (void)GetParamNode(WORKSPACE_INDEX_BASE + INVALID_INDEX_OFFSET, "nonexistent");
             break;
         case 1: {
-            (void)AddParamEntry(WORKSPACE_INDEX_BASE, PARAM_TYPE_STRING, "fuzz.getparam", "fuzzval");
+            (void)AddParamEntry(WORKSPACE_INDEX_BASE, PARAM_TYPE_STRING,
+                "fuzz.getparam", "fuzzval");
             (void)GetParamNode(WORKSPACE_INDEX_BASE, "fuzz.getparam");
             (void)GetParamNode(WORKSPACE_INDEX_BASE, "nonexistent.param");
             break;
@@ -464,116 +577,147 @@ static void FuzzGetParamNode(const uint8_t *data, size_t size)
     }
 }
 
+static void ApeCaseExist()
+{
+    WorkSpace *ws = GetWorkSpace(WORKSPACE_INDEX_BASE);
+    if (ws == nullptr) {
+        return;
+    }
+    const char *entryName = "fuzz.entry.exist";
+    (void)AddTrieNode(ws, entryName, strlen(entryName));
+    ParamTrieNode *node = FindTrieNode(ws, entryName, strlen(entryName), nullptr);
+    if (node != nullptr) {
+        const char *firstVal = "firstval";
+        uint32_t offset = AddParamNode(ws, PARAM_TYPE_STRING,
+            entryName, strlen(entryName), firstVal, strlen(firstVal), LOAD_PARAM_NORMAL);
+        if (offset > 0) {
+            SaveIndex(&node->dataIndex, offset);
+        }
+    }
+    (void)AddParamEntry(WORKSPACE_INDEX_BASE, PARAM_TYPE_STRING, entryName, "secondval");
+}
+
+static void ApeCaseNullWs()
+{
+    ParamWorkSpace *ps = GetParamWorkSpace();
+    if (ps == nullptr || ps->workSpace == nullptr) {
+        return;
+    }
+    WorkSpace *saved = ps->workSpace[WORKSPACE_INDEX_DAC];
+    ps->workSpace[WORKSPACE_INDEX_DAC] = nullptr;
+    (void)AddParamEntry(WORKSPACE_INDEX_BASE, PARAM_TYPE_STRING, "invalid", "val");
+    ps->workSpace[WORKSPACE_INDEX_DAC] = saved;
+}
+
 static void FuzzAddParamEntry(const uint8_t *data, size_t size)
 {
-    uint8_t scenario = (size > 0) ? data[0] % 3 : 0;
+    uint8_t scenario = (size > 0) ? data[0] % ADD_PARAM_ENTRY_SCN_COUNT : 0;
     switch (scenario) {
         case 0: {
-            size_t nameLen = (size > 1) ? (data[1] % 32) + 1 : 8;
+            size_t nameLen = (size > SELECTOR_BYTE_SIZE)
+                ? (data[SELECTOR_BYTE_SIZE] % FUZZ_NAME_MAX_LEN) + 1 : DEFAULT_NAME_LEN;
             char *name = (char *)calloc(1, nameLen + 1);
             if (name != nullptr) {
-                for (size_t i = 0; i < nameLen && i + 2 < size; i++) {
-                    name[i] = (data[i + 2] % 26) + 'a';
+                for (size_t i = 0; i < nameLen && i + MIN_DATA_LEN < size; i++) {
+                    name[i] = (data[i + MIN_DATA_LEN] % ALPHA_COUNT) + 'a';
                 }
                 name[nameLen] = '\0';
-                (void)AddParamEntry(WORKSPACE_INDEX_BASE, data[0] % 3, name, "fuzzval");
+                (void)AddParamEntry(WORKSPACE_INDEX_BASE,
+                    data[0] % ADD_PARAM_ENTRY_SCN_COUNT, name, "fuzzval");
                 free(name);
             }
             break;
         }
-        case 1: {
-            WorkSpace *ws = GetWorkSpace(WORKSPACE_INDEX_BASE);
-            if (ws != nullptr) {
-                (void)AddTrieNode(ws, "fuzz.entry.exist", 16);
-                ParamTrieNode *node = FindTrieNode(ws, "fuzz.entry.exist", 16, nullptr);
-                if (node != nullptr) {
-                    uint32_t offset = AddParamNode(ws, PARAM_TYPE_STRING,
-                        "fuzz.entry.exist", 16, "firstval", 8, 0);
-                    if (offset > 0) {
-                        SaveIndex(&node->dataIndex, offset);
-                    }
-                }
-                (void)AddParamEntry(WORKSPACE_INDEX_BASE, PARAM_TYPE_STRING, "fuzz.entry.exist", "secondval");
-            }
+        case 1:
+            ApeCaseExist();
             break;
-        }
-        case 2: {
-            ParamWorkSpace *ps = GetParamWorkSpace();
-            if (ps != nullptr && ps->workSpace != nullptr) {
-                WorkSpace *saved = ps->workSpace[0];
-                ps->workSpace[0] = nullptr;
-                (void)AddParamEntry(WORKSPACE_INDEX_BASE, 0, "invalid", "val");
-                ps->workSpace[0] = saved;
-            }
+        case 2:
+            ApeCaseNullWs();
             break;
-        }
         default:
             break;
     }
 }
 
+static void AslCaseNullName()
+{
+    ParamAuditData audit = {};
+    audit.name = nullptr;
+    audit.dacData.uid = DAC_DEFAULT_USER;
+    audit.dacData.gid = DAC_DEFAULT_GROUP;
+    audit.dacData.mode = DAC_ALL_PERMISSION;
+    audit.dacData.paramType = PARAM_TYPE_STRING;
+    audit.memberNum = 0;
+    (void)AddSecurityLabel(&audit);
+}
+
+static void AslCaseNewLabel()
+{
+    ParamAuditData audit = {};
+    audit.name = "fuzz.label.new";
+    audit.dacData.uid = TEST_UID_SYSTEM;
+    audit.dacData.gid = TEST_UID_SYSTEM;
+    audit.dacData.mode = MODE_RW_OWNER_GROUP;
+    audit.dacData.paramType = PARAM_TYPE_STRING;
+    audit.memberNum = 0;
+    (void)AddSecurityLabel(&audit);
+}
+
+static void AslCaseDupLabel()
+{
+    ParamAuditData audit = {};
+    audit.name = "fuzz.label.dup";
+    audit.dacData.uid = DAC_DEFAULT_USER;
+    audit.dacData.gid = DAC_DEFAULT_GROUP;
+    audit.dacData.mode = MODE_RWX_GROUP_READ;
+    audit.dacData.paramType = PARAM_TYPE_INT;
+    audit.memberNum = 0;
+    (void)AddSecurityLabel(&audit);
+    audit.dacData.uid = TEST_UID_SECONDARY;
+    audit.dacData.gid = TEST_UID_SECONDARY;
+    audit.dacData.mode = MODE_RW_OWNER_READ;
+    audit.dacData.paramType = PARAM_TYPE_BOOL;
+    (void)AddSecurityLabel(&audit);
+}
+
+static void AslCaseNullWs()
+{
+    ParamWorkSpace *ps = GetParamWorkSpace();
+    if (ps == nullptr || ps->workSpace == nullptr) {
+        return;
+    }
+    WorkSpace *saved = ps->workSpace[WORKSPACE_INDEX_DAC];
+    ps->workSpace[WORKSPACE_INDEX_DAC] = nullptr;
+    ParamAuditData audit = {};
+    audit.name = "fuzz.label.nullws";
+    audit.dacData.uid = DAC_DEFAULT_USER;
+    audit.dacData.gid = DAC_DEFAULT_GROUP;
+    audit.dacData.mode = DAC_ALL_PERMISSION;
+    audit.dacData.paramType = PARAM_TYPE_STRING;
+    audit.memberNum = 0;
+    (void)AddSecurityLabel(&audit);
+    ps->workSpace[WORKSPACE_INDEX_DAC] = saved;
+}
+
 static void FuzzAddSecurityLabel(const uint8_t *data, size_t size)
 {
-    uint8_t scenario = (size > 0) ? data[0] % 5 : 0;
+    uint8_t scenario = (size > 0) ? data[0] % ADD_SECURITY_LABEL_SCN_COUNT : 0;
     switch (scenario) {
         case 0:
             (void)AddSecurityLabel(nullptr);
             break;
-        case 1: {
-            ParamAuditData audit = {};
-            audit.name = nullptr;
-            audit.dacData.uid = 0;
-            audit.dacData.gid = 0;
-            audit.dacData.mode = 0777;
-            audit.dacData.paramType = PARAM_TYPE_STRING;
-            audit.memberNum = 0;
-            (void)AddSecurityLabel(&audit);
+        case 1:
+            AslCaseNullName();
             break;
-        }
-        case 2: {
-            ParamAuditData audit = {};
-            audit.name = "fuzz.label.new";
-            audit.dacData.uid = 1000;
-            audit.dacData.gid = 1000;
-            audit.dacData.mode = 0660;
-            audit.dacData.paramType = PARAM_TYPE_STRING;
-            audit.memberNum = 0;
-            (void)AddSecurityLabel(&audit);
+        case 2:
+            AslCaseNewLabel();
             break;
-        }
-        case 3: {
-            ParamAuditData audit = {};
-            audit.name = "fuzz.label.dup";
-            audit.dacData.uid = 0;
-            audit.dacData.gid = 0;
-            audit.dacData.mode = 0774;
-            audit.dacData.paramType = PARAM_TYPE_INT;
-            audit.memberNum = 0;
-            (void)AddSecurityLabel(&audit);
-            audit.dacData.uid = 2000;
-            audit.dacData.gid = 2000;
-            audit.dacData.mode = 0644;
-            audit.dacData.paramType = PARAM_TYPE_BOOL;
-            (void)AddSecurityLabel(&audit);
+        case 3:
+            AslCaseDupLabel();
             break;
-        }
-        case 4: {
-            ParamWorkSpace *ps = GetParamWorkSpace();
-            if (ps != nullptr && ps->workSpace != nullptr) {
-                WorkSpace *saved = ps->workSpace[0];
-                ps->workSpace[0] = nullptr;
-                ParamAuditData audit = {};
-                audit.name = "fuzz.label.nullws";
-                audit.dacData.uid = 0;
-                audit.dacData.gid = 0;
-                audit.dacData.mode = 0777;
-                audit.dacData.paramType = PARAM_TYPE_STRING;
-                audit.memberNum = 0;
-                (void)AddSecurityLabel(&audit);
-                ps->workSpace[0] = saved;
-            }
+        case 4:
+            AslCaseNullWs();
             break;
-        }
         default:
             break;
     }
@@ -581,13 +725,12 @@ static void FuzzAddSecurityLabel(const uint8_t *data, size_t size)
 
 bool FuzzParamTrie(const uint8_t* data, size_t size)
 {
-    if (data == nullptr || size < 2) {
+    if (data == nullptr || size < MIN_DATA_LEN) {
         return false;
     }
     uint8_t funcId = data[0] % FUNC_COUNT;
-    const uint8_t *rest = data + 1;
-    size_t restLen = size - 1;
-
+    const uint8_t *rest = data + SELECTOR_BYTE_SIZE;
+    size_t restLen = size - SELECTOR_BYTE_SIZE;
     switch (funcId) {
         case 0:
             FuzzGetParamMaxLen(rest, restLen);
