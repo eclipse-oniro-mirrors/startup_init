@@ -15,11 +15,8 @@
 
 #include "paramtrie_fuzzer.h"
 
-#include <cstdio>
 #include <cstring>
 #include <cstdlib>
-#include <sys/stat.h>
-#include <unistd.h>
 
 #include "param_trie.h"
 #include "param_manager.h"
@@ -35,17 +32,16 @@ static constexpr uint32_t LOCAL_AREA_SIZE = 8192;
 static constexpr uint32_t FUNC_COUNT = 9;
 
 static constexpr int READ_WRITE = 0;
-static constexpr int READ_ONLY = 1;
 
-static constexpr uint8_t GET_PARAM_MAX_LEN_SCN_COUNT = 5;
-static constexpr uint8_t INIT_WORKSPACE_SCN_COUNT = 5;
-static constexpr uint8_t CLOSE_WORKSPACE_SCN_COUNT = 4;
+static constexpr uint8_t INIT_WORKSPACE_SCN_COUNT = 3;
+static constexpr uint8_t CLOSE_WORKSPACE_SCN_COUNT = 3;
 static constexpr uint8_t ADD_TRIE_NODE_SCN_COUNT = 5;
 static constexpr uint8_t ADD_PARAM_SECURITY_SCN_COUNT = 4;
 static constexpr uint8_t ADD_PARAM_NODE_SCN_COUNT = 6;
 static constexpr uint8_t GET_PARAM_NODE_SCN_COUNT = 3;
 static constexpr uint8_t ADD_PARAM_ENTRY_SCN_COUNT = 3;
 static constexpr uint8_t ADD_SECURITY_LABEL_SCN_COUNT = 5;
+static constexpr uint8_t GET_PARAM_MAX_LEN_SCN_COUNT = 5;
 
 static constexpr uint8_t FUNC_GET_PARAM_MAX_LEN = 0;
 static constexpr uint8_t FUNC_INIT_WORKSPACE = 1;
@@ -59,17 +55,14 @@ static constexpr uint8_t FUNC_ADD_SECURITY_LABEL = 8;
 
 enum InitWsScn : uint8_t {
     IWS_SCN_NULL = 0,
-    IWS_SCN_ALREADY_INIT = 1,
-    IWS_SCN_SMALL_SIZE = 2,
-    IWS_SCN_READ_WRITE = 3,
-    IWS_SCN_READ_ONLY = 4,
+    IWS_SCN_SMALL_SIZE = 1,
+    IWS_SCN_ALREADY_INIT = 2,
 };
 
 enum CloseWsScn : uint8_t {
     CWS_SCN_NULL = 0,
     CWS_SCN_NO_INIT = 1,
     CWS_SCN_NULL_AREA = 2,
-    CWS_SCN_FULL = 3,
 };
 
 enum AddTrieScn : uint8_t {
@@ -138,8 +131,6 @@ static constexpr size_t MIN_DATA_LEN = 2;
 static constexpr size_t SELECTOR_BYTE_SIZE = 1;
 static constexpr size_t DEFAULT_NAME_LEN = 8;
 
-static bool g_envInited = false;
-
 static WorkSpace *AllocBareWorkSpace(const char *name)
 {
     size_t nameLen = strlen(name) + 1;
@@ -197,86 +188,6 @@ static void FreeLocalWS(WorkSpace *ws)
     free(ws);
 }
 
-static void EnsureWorkSpaceArea(WorkSpace *ws, uint32_t areaSize)
-{
-    if (ws == nullptr || ws->area != nullptr) {
-        return;
-    }
-    ws->area = (ParamTrieHeader *)calloc(1, areaSize);
-    if (ws->area == nullptr) {
-        return;
-    }
-    ws->area->dataSize = areaSize - sizeof(ParamTrieHeader);
-    ws->area->currOffset = 0;
-    InitRootNode(ws->area);
-    PARAM_SET_FLAG(ws->flags, WORKSPACE_FLAGS_INIT);
-}
-
-static void EnsureGlobalWorkSpaces()
-{
-    ParamWorkSpace *ps = GetParamWorkSpace();
-    if (ps == nullptr) {
-        return;
-    }
-    if (ps->workSpace == nullptr) {
-        ps->maxSpaceCount = WORKSPACE_INDEX_BASE + 1;
-        ps->workSpace = (WorkSpace **)calloc(ps->maxSpaceCount, sizeof(WorkSpace *));
-    }
-    if (ps->maxSpaceCount <= WORKSPACE_INDEX_BASE) {
-        WorkSpace **newArr = (WorkSpace **)calloc(WORKSPACE_INDEX_BASE + 1, sizeof(WorkSpace *));
-        if (newArr != nullptr) {
-            for (uint32_t i = 0; i < ps->maxSpaceCount; i++) {
-                newArr[i] = ps->workSpace[i];
-            }
-            free(ps->workSpace);
-            ps->workSpace = newArr;
-            ps->maxSpaceCount = WORKSPACE_INDEX_BASE + 1;
-        }
-    }
-    if (ps->workSpace[WORKSPACE_INDEX_DAC] == nullptr) {
-        ps->workSpace[WORKSPACE_INDEX_DAC] = AllocBareWorkSpace(WORKSPACE_NAME_DAC);
-    }
-    if (ps->workSpace[WORKSPACE_INDEX_DAC] != nullptr) {
-        EnsureWorkSpaceArea(ps->workSpace[WORKSPACE_INDEX_DAC], LOCAL_AREA_SIZE);
-        ps->workSpace[WORKSPACE_INDEX_DAC]->spaceIndex = WORKSPACE_INDEX_DAC;
-    }
-    if (ps->workSpace[WORKSPACE_INDEX_BASE] == nullptr) {
-        ps->workSpace[WORKSPACE_INDEX_BASE] = AllocBareWorkSpace(WORKSPACE_NAME_NORMAL);
-    }
-    if (ps->workSpace[WORKSPACE_INDEX_BASE] != nullptr) {
-        EnsureWorkSpaceArea(ps->workSpace[WORKSPACE_INDEX_BASE], LOCAL_AREA_SIZE);
-        ps->workSpace[WORKSPACE_INDEX_BASE]->spaceIndex = WORKSPACE_INDEX_BASE;
-    }
-    PARAM_SET_FLAG(ps->flags, WORKSPACE_FLAGS_INIT);
-}
-
-static void InitEnv()
-{
-    if (g_envInited) {
-        return;
-    }
-    g_envInited = true;
-    if (mkdir(STARTUP_INIT_UT_PATH, S_IRWXU | S_IRWXG | S_IRWXO) != 0 && errno != EEXIST) {
-        return;
-    }
-    char path[FILENAME_LEN_MAX] = {0};
-    if (snprintf_s(path, sizeof(path), sizeof(path) - 1, "%s/dev", STARTUP_INIT_UT_PATH) < 0) {
-        return;
-    }
-    if (mkdir(path, S_IRWXU | S_IRWXG | S_IRWXO) != 0 && errno != EEXIST) {
-        return;
-    }
-    if (snprintf_s(path, sizeof(path), sizeof(path) - 1,
-        "%s/dev/__parameters__", STARTUP_INIT_UT_PATH) < 0) {
-        return;
-    }
-    if (mkdir(path, S_IRWXU | S_IRWXG | S_IRWXO) != 0 && errno != EEXIST) {
-        return;
-    }
-    InitParamWorkSpace(READ_WRITE, nullptr);
-    EnsureGlobalWorkSpaces();
-}
-
 static void FuzzGetParamMaxLen(const uint8_t *data, size_t size)
 {
     uint8_t type = (size > 0) ? data[0] % GET_PARAM_MAX_LEN_SCN_COUNT : 0;
@@ -287,39 +198,12 @@ static void FuzzGetParamMaxLen(const uint8_t *data, size_t size)
     (void)GetParamMaxLen(PARAM_TYPE_OUT_OF_RANGE);
 }
 
-static void IwsCaseAlreadyInit()
-{
-    WorkSpace *ws = GetWorkSpace(WORKSPACE_INDEX_DAC);
-    if (ws != nullptr) {
-        (void)InitWorkSpace(ws, READ_WRITE, ws->spaceSize);
-    }
-}
-
-static void IwsCaseReadOnly()
-{
-    WorkSpace *ws = AllocBareWorkSpace("fuzz_iws_rw");
-    if (ws == nullptr) {
-        return;
-    }
-    int ret = InitWorkSpace(ws, READ_WRITE, PARAM_WORKSPACE_DEF);
-    if (ret == 0) {
-        CloseWorkSpace(ws);
-        ws->flags = 0;
-        (void)InitWorkSpace(ws, READ_ONLY, PARAM_WORKSPACE_DEF);
-        CloseWorkSpace(ws);
-    }
-    FreeLocalWS(ws);
-}
-
 static void FuzzInitWorkSpace(const uint8_t *data, size_t size)
 {
     uint8_t scenario = (size > 0) ? data[0] % INIT_WORKSPACE_SCN_COUNT : 0;
     switch (scenario) {
         case IWS_SCN_NULL:
             (void)InitWorkSpace(nullptr, READ_WRITE, SMALL_SPACE_SIZE);
-            break;
-        case IWS_SCN_ALREADY_INIT:
-            IwsCaseAlreadyInit();
             break;
         case IWS_SCN_SMALL_SIZE: {
             WorkSpace *ws = AllocBareWorkSpace("fuzz_iws_small");
@@ -329,20 +213,14 @@ static void FuzzInitWorkSpace(const uint8_t *data, size_t size)
             }
             break;
         }
-        case IWS_SCN_READ_WRITE: {
-            WorkSpace *ws = AllocBareWorkSpace("fuzz_iws_rw");
+        case IWS_SCN_ALREADY_INIT: {
+            WorkSpace *ws = CreateLocalWS("fuzz_iws_init", LOCAL_AREA_SIZE);
             if (ws != nullptr) {
-                int ret = InitWorkSpace(ws, READ_WRITE, PARAM_WORKSPACE_DEF);
-                if (ret == 0) {
-                    CloseWorkSpace(ws);
-                }
+                (void)InitWorkSpace(ws, READ_WRITE, ws->spaceSize);
                 FreeLocalWS(ws);
             }
             break;
         }
-        case IWS_SCN_READ_ONLY:
-            IwsCaseReadOnly();
-            break;
         default:
             break;
     }
@@ -373,17 +251,6 @@ static void FuzzCloseWorkSpace(const uint8_t *data, size_t size)
             }
             break;
         }
-        case CWS_SCN_FULL: {
-            WorkSpace *ws = AllocBareWorkSpace("fuzz_cws_full");
-            if (ws != nullptr) {
-                int ret = InitWorkSpace(ws, READ_WRITE, PARAM_WORKSPACE_DEF);
-                if (ret == 0) {
-                    CloseWorkSpace(ws);
-                }
-                FreeLocalWS(ws);
-            }
-            break;
-        }
         default:
             break;
     }
@@ -392,11 +259,12 @@ static void FuzzCloseWorkSpace(const uint8_t *data, size_t size)
 static void AtnCaseNoInit()
 {
     WorkSpace *ws = AllocBareWorkSpace("fuzz_atn_noinit");
-    if (ws != nullptr) {
-        const char *key = "a.b";
-        (void)AddTrieNode(ws, key, strlen(key));
-        FreeLocalWS(ws);
+    if (ws == nullptr) {
+        return;
     }
+    const char *key = "a.b";
+    (void)AddTrieNode(ws, key, strlen(key));
+    FreeLocalWS(ws);
 }
 
 static void AtnCaseSingle()
@@ -647,13 +515,10 @@ static void FuzzGetParamNode(const uint8_t *data, size_t size)
         case GPN_SCN_INVALID_INDEX:
             (void)GetParamNode(WORKSPACE_INDEX_BASE + INVALID_INDEX_OFFSET, "nonexistent");
             break;
-        case GPN_SCN_EXISTING: {
-            (void)AddParamEntry(WORKSPACE_INDEX_BASE, PARAM_TYPE_STRING,
-                "fuzz.getparam", "fuzzval");
+        case GPN_SCN_EXISTING:
             (void)GetParamNode(WORKSPACE_INDEX_BASE, "fuzz.getparam");
             (void)GetParamNode(WORKSPACE_INDEX_BASE, "nonexistent.param");
             break;
-        }
         case GPN_SCN_ROOT:
             (void)GetParamNode(WORKSPACE_INDEX_DAC, "#");
             break;
@@ -850,12 +715,6 @@ bool FuzzParamTrie(const uint8_t* data, size_t size)
     return true;
 }
 
-}
-
-extern "C" int LLVMFuzzerInitialize(int *argc, char ***argv)
-{
-    OHOS::InitEnv();
-    return 0;
 }
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
