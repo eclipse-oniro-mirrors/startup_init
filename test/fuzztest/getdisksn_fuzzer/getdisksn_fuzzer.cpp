@@ -39,9 +39,16 @@ static void WriteTmpFile(const char *path, const uint8_t *content, size_t len)
         return;
     }
     if (len > 0 && content != nullptr) {
-        fwrite(content, 1, len, f);
+        if (fwrite(content, 1, len, f) != len) {
+            if (fclose(f) != 0) {
+                return;
+            }
+            return;
+        }
     }
-    fclose(f);
+    if (fclose(f) != 0) {
+        return;
+    }
 }
 
 static void GdsCaseLongParam(char *diskSN)
@@ -51,34 +58,57 @@ static void GdsCaseLongParam(char *diskSN)
         return;
     }
     longValue[sizeof(longValue) - 1] = '\0';
-    (void)SystemSetParameter(DISK_SN_FILEPATH_PARAM, longValue);
+    if (SystemSetParameter(DISK_SN_FILEPATH_PARAM, longValue) != 0) {
+        return;
+    }
     (void)GetDiskSN_(diskSN, DISK_SN_LEN_VALUE);
 }
 
 static void GdsCaseNonExistPath(char *diskSN, char *filePath)
 {
-    (void)snprintf_s(filePath, FILE_PATH_BUF_SIZE, FILE_PATH_BUF_SIZE - 1, "%s/fuzz_disksn_nonexist", TMP_DIR);
-    remove(filePath);
-    (void)SystemSetParameter(DISK_SN_FILEPATH_PARAM, filePath);
+    if (snprintf_s(filePath, FILE_PATH_BUF_SIZE, FILE_PATH_BUF_SIZE - 1,
+        "%s/fuzz_disksn_nonexist", TMP_DIR) < 0) {
+        return;
+    }
+    if (remove(filePath) != 0 && errno != ENOENT) {
+        return;
+    }
+    if (SystemSetParameter(DISK_SN_FILEPATH_PARAM, filePath) != 0) {
+        return;
+    }
     (void)GetDiskSN_(diskSN, DISK_SN_LEN_VALUE);
 }
 
 static void GdsCaseEmptyFile(char *diskSN, char *filePath)
 {
-    (void)snprintf_s(filePath, FILE_PATH_BUF_SIZE, FILE_PATH_BUF_SIZE - 1, "%s/fuzz_disksn_empty", TMP_DIR);
+    if (snprintf_s(filePath, FILE_PATH_BUF_SIZE, FILE_PATH_BUF_SIZE - 1,
+        "%s/fuzz_disksn_empty", TMP_DIR) < 0) {
+        return;
+    }
     WriteTmpFile(filePath, nullptr, 0);
-    (void)SystemSetParameter(DISK_SN_FILEPATH_PARAM, filePath);
+    if (SystemSetParameter(DISK_SN_FILEPATH_PARAM, filePath) != 0) {
+        return;
+    }
     (void)GetDiskSN_(diskSN, DISK_SN_LEN_VALUE);
-    remove(filePath);
+    if (remove(filePath) != 0) {
+        return;
+    }
 }
 
 static void GdsCaseOkFile(char *diskSN, char *filePath, const uint8_t *rest, size_t restLen)
 {
-    (void)snprintf_s(filePath, FILE_PATH_BUF_SIZE, FILE_PATH_BUF_SIZE - 1, "%s/fuzz_disksn_ok", TMP_DIR);
+    if (snprintf_s(filePath, FILE_PATH_BUF_SIZE, FILE_PATH_BUF_SIZE - 1,
+        "%s/fuzz_disksn_ok", TMP_DIR) < 0) {
+        return;
+    }
     WriteTmpFile(filePath, rest, restLen);
-    (void)SystemSetParameter(DISK_SN_FILEPATH_PARAM, filePath);
+    if (SystemSetParameter(DISK_SN_FILEPATH_PARAM, filePath) != 0) {
+        return;
+    }
     (void)GetDiskSN_(diskSN, DISK_SN_LEN_VALUE);
-    remove(filePath);
+    if (remove(filePath) != 0) {
+        return;
+    }
 }
 
 bool FuzzGetDiskSN(const uint8_t* data, size_t size)

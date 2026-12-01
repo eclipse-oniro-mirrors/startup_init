@@ -149,12 +149,23 @@ static void InitEnv()
         return;
     }
     g_envInited = true;
-    mkdir(STARTUP_INIT_UT_PATH, S_IRWXU | S_IRWXG | S_IRWXO);
+    if (mkdir(STARTUP_INIT_UT_PATH, S_IRWXU | S_IRWXG | S_IRWXO) != 0 && errno != EEXIST) {
+        return;
+    }
     char path[FILENAME_LEN_MAX] = {0};
-    (void)snprintf_s(path, sizeof(path), sizeof(path) - 1, "%s/dev", STARTUP_INIT_UT_PATH);
-    mkdir(path, S_IRWXU | S_IRWXG | S_IRWXO);
-    (void)snprintf_s(path, sizeof(path), sizeof(path) - 1, "%s/dev/__parameters__", STARTUP_INIT_UT_PATH);
-    mkdir(path, S_IRWXU | S_IRWXG | S_IRWXO);
+    if (snprintf_s(path, sizeof(path), sizeof(path) - 1, "%s/dev", STARTUP_INIT_UT_PATH) < 0) {
+        return;
+    }
+    if (mkdir(path, S_IRWXU | S_IRWXG | S_IRWXO) != 0 && errno != EEXIST) {
+        return;
+    }
+    if (snprintf_s(path, sizeof(path), sizeof(path) - 1,
+        "%s/dev/__parameters__", STARTUP_INIT_UT_PATH) < 0) {
+        return;
+    }
+    if (mkdir(path, S_IRWXU | S_IRWXG | S_IRWXO) != 0 && errno != EEXIST) {
+        return;
+    }
     InitParamWorkSpace(READ_WRITE, nullptr);
     ParamWorkSpace *ps = GetParamWorkSpace();
     if (ps == nullptr) {
