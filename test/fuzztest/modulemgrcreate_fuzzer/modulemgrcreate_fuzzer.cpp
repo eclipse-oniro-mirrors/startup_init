@@ -22,7 +22,10 @@ namespace OHOS {
     {
         bool result = false;
         std::string str(reinterpret_cast<const char*>(data), size);
-        if (ModuleMgrCreate(str.c_str()) != nullptr) {
+        MODULE_MGR *moduleMgr = ModuleMgrCreate(str.c_str());
+        (void)ModuleMgrGetArgs();
+        if (moduleMgr != nullptr) {
+            ModuleMgrDestroy(moduleMgr);
             result = true;
         }
         return result;

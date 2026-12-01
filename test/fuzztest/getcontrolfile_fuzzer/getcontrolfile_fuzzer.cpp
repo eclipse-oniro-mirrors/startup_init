@@ -16,20 +16,49 @@
 #include "getcontrolfile_fuzzer.h"
 #include <string>
 #include <climits>
+#include <cstdlib>
+#include <fcntl.h>
+#include <unistd.h>
 #include "init_file.h"
 
 namespace OHOS {
+    static void CallGetControlFile(const std::string &pathName)
+    {
+        (void)GetControlFile(pathName.c_str());
+    }
+
     bool FuzzGetControlFile(const uint8_t* data, size_t size)
     {
-        bool result = false;
         if (size > PATH_MAX) {
-            return true;
+            return false;
         }
-        std::string str(reinterpret_cast<const char*>(data), size);
-        if (!GetControlFile(str.c_str())) {
-            result = true;
+        std::string raw(reinterpret_cast<const char*>(data), size);
+        std::string pathName(raw.c_str());
+
+        // Environment is not set: exercises the getenv failure branch.
+        CallGetControlFile(pathName);
+
+        // Build the same environment key as GetControlFile does.
+        std::string key = OHOS_FILE_ENV_PREFIX + pathName;
+        for (char &ch : key) {
+            if (ch == '/') {
+                ch = '_';
+            }
         }
-        return result;
+
+        int fd = open("/dev/null", O_RDONLY);
+        if (fd < 0) {
+            return false;
+        }
+        std::string fdValue = std::to_string(fd);
+        if (setenv(key.c_str(), fdValue.c_str(), 1) == 0) {
+            CallGetControlFile(pathName);
+            (void)setenv(key.c_str(), "invalid", 1);
+            CallGetControlFile(pathName);
+            unsetenv(key.c_str());
+        }
+        close(fd);
+        return true;
     }
 }
 
