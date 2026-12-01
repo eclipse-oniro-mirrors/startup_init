@@ -123,7 +123,7 @@ static void NotifyMemMgrStatus(bool started)
     int32_t ret = Memory::MemMgrClient::GetInstance().NotifyProcessStatus(
         getpid(), DEVICE_INFO_SA_TYPE, started ? DEVICE_INFO_SA_START : DEVICE_INFO_SA_STOP,
     SYSPARAM_DEVICE_SERVICE_ID);
-    DINFO_LOGI("DeviceInfoService notify memgr %s ret=%{public}d", started ? "start" : "stop",
+    DINFO_LOGI("DeviceInfoService notify memmgr %{public}s ret=%{public}d", started ? "start" : "stop",
         ret);
 #endif
 }
@@ -151,7 +151,6 @@ static int UnloadDeviceInfoSa(void)
     auto sam = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
     DINFO_CHECK(sam != nullptr, return 0, "GetSystemAbilityManager return null");
 
-    SetMemMgrCritical(false);
     int32_t ret = sam->UnloadSystemAbility(SYSPARAM_DEVICE_SERVICE_ID);
     DINFO_CHECK(ret == ERR_OK, return 0, "UnLoadSystemAbility deviceinfo sa failed");
     return 1;
