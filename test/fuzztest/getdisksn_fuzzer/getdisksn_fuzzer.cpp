@@ -32,6 +32,16 @@ static constexpr int LONG_VALUE_BUF_SIZE = 80;
 static constexpr int SMALL_SIZE_TEST = 2;
 static constexpr size_t SELECTOR_BYTE_SIZE = 1;
 
+enum GdsScn : uint8_t {
+    GDS_SCN_NULL_PTR = 0,
+    GDS_SCN_SMALL_SIZE = 1,
+    GDS_SCN_LONG_PARAM = 2,
+    GDS_SCN_NONEXIST_PATH = 3,
+    GDS_SCN_DIRECTORY = 4,
+    GDS_SCN_EMPTY_FILE = 5,
+    GDS_SCN_OK_FILE = 6,
+};
+
 static void WriteTmpFile(const char *path, const uint8_t *content, size_t len)
 {
     FILE *f = fopen(path, "w");
@@ -124,26 +134,28 @@ bool FuzzGetDiskSN(const uint8_t* data, size_t size)
     char filePath[FILE_PATH_BUF_SIZE] = {0};
 
     switch (mode) {
-        case 0:
+        case GDS_SCN_NULL_PTR:
             (void)GetDiskSN_(nullptr, DISK_SN_LEN_VALUE);
             break;
-        case 1:
+        case GDS_SCN_SMALL_SIZE:
             (void)GetDiskSN_(diskSN, SMALL_SIZE_TEST);
             break;
-        case 2:
+        case GDS_SCN_LONG_PARAM:
             GdsCaseLongParam(diskSN);
             break;
-        case 3:
+        case GDS_SCN_NONEXIST_PATH:
             GdsCaseNonExistPath(diskSN, filePath);
             break;
-        case 4:
-            (void)SystemSetParameter(DISK_SN_FILEPATH_PARAM, TMP_DIR);
+        case GDS_SCN_DIRECTORY:
+            if (SystemSetParameter(DISK_SN_FILEPATH_PARAM, TMP_DIR) != 0) {
+                return false;
+            }
             (void)GetDiskSN_(diskSN, DISK_SN_LEN_VALUE);
             break;
-        case 5:
+        case GDS_SCN_EMPTY_FILE:
             GdsCaseEmptyFile(diskSN, filePath);
             break;
-        case 6:
+        case GDS_SCN_OK_FILE:
             GdsCaseOkFile(diskSN, filePath, rest, restLen);
             break;
         default:

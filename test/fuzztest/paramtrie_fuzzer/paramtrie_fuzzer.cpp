@@ -47,6 +47,75 @@ static constexpr uint8_t GET_PARAM_NODE_SCN_COUNT = 3;
 static constexpr uint8_t ADD_PARAM_ENTRY_SCN_COUNT = 3;
 static constexpr uint8_t ADD_SECURITY_LABEL_SCN_COUNT = 5;
 
+static constexpr uint8_t FUNC_GET_PARAM_MAX_LEN = 0;
+static constexpr uint8_t FUNC_INIT_WORKSPACE = 1;
+static constexpr uint8_t FUNC_CLOSE_WORKSPACE = 2;
+static constexpr uint8_t FUNC_ADD_TRIE_NODE = 3;
+static constexpr uint8_t FUNC_ADD_PARAM_SECURITY_NODE = 4;
+static constexpr uint8_t FUNC_ADD_PARAM_NODE = 5;
+static constexpr uint8_t FUNC_GET_PARAM_NODE = 6;
+static constexpr uint8_t FUNC_ADD_PARAM_ENTRY = 7;
+static constexpr uint8_t FUNC_ADD_SECURITY_LABEL = 8;
+
+enum InitWsScn : uint8_t {
+    IWS_SCN_NULL = 0,
+    IWS_SCN_ALREADY_INIT = 1,
+    IWS_SCN_SMALL_SIZE = 2,
+    IWS_SCN_READ_WRITE = 3,
+    IWS_SCN_READ_ONLY = 4,
+};
+
+enum CloseWsScn : uint8_t {
+    CWS_SCN_NULL = 0,
+    CWS_SCN_NO_INIT = 1,
+    CWS_SCN_NULL_AREA = 2,
+    CWS_SCN_FULL = 3,
+};
+
+enum AddTrieScn : uint8_t {
+    ATN_SCN_NULL = 0,
+    ATN_SCN_NO_INIT = 1,
+    ATN_SCN_DOT = 2,
+    ATN_SCN_SINGLE = 3,
+    ATN_SCN_MULTI = 4,
+};
+
+enum AddSecScn : uint8_t {
+    APSN_SCN_NULL_AUDIT = 0,
+    APSN_SCN_NO_INIT = 1,
+    APSN_SCN_NO_MEMBER = 2,
+    APSN_SCN_WITH_MEMBER = 3,
+};
+
+enum AddParamScn : uint8_t {
+    APN_SCN_NULL = 0,
+    APN_SCN_BIG_VAL = 1,
+    APN_SCN_NO_INIT = 2,
+    APN_SCN_SHORT = 3,
+    APN_SCN_LONG = 4,
+    APN_SCN_PERSIST = 5,
+};
+
+enum GetParamScn : uint8_t {
+    GPN_SCN_INVALID_INDEX = 0,
+    GPN_SCN_EXISTING = 1,
+    GPN_SCN_ROOT = 2,
+};
+
+enum AddEntryScn : uint8_t {
+    APE_SCN_FUZZ_NAME = 0,
+    APE_SCN_EXIST = 1,
+    APE_SCN_NULL_WS = 2,
+};
+
+enum AddLabelScn : uint8_t {
+    ASL_SCN_NULL = 0,
+    ASL_SCN_NULL_NAME = 1,
+    ASL_SCN_NEW = 2,
+    ASL_SCN_DUP = 3,
+    ASL_SCN_NULL_WS = 4,
+};
+
 static constexpr uint16_t MODE_RW_OWNER_GROUP = 0660;
 static constexpr uint16_t MODE_RWX_GROUP_READ = 0774;
 static constexpr uint16_t MODE_RW_OWNER_READ = 0644;
@@ -143,30 +212,8 @@ static void EnsureWorkSpaceArea(WorkSpace *ws, uint32_t areaSize)
     PARAM_SET_FLAG(ws->flags, WORKSPACE_FLAGS_INIT);
 }
 
-static void InitEnv()
+static void EnsureGlobalWorkSpaces()
 {
-    if (g_envInited) {
-        return;
-    }
-    g_envInited = true;
-    if (mkdir(STARTUP_INIT_UT_PATH, S_IRWXU | S_IRWXG | S_IRWXO) != 0 && errno != EEXIST) {
-        return;
-    }
-    char path[FILENAME_LEN_MAX] = {0};
-    if (snprintf_s(path, sizeof(path), sizeof(path) - 1, "%s/dev", STARTUP_INIT_UT_PATH) < 0) {
-        return;
-    }
-    if (mkdir(path, S_IRWXU | S_IRWXG | S_IRWXO) != 0 && errno != EEXIST) {
-        return;
-    }
-    if (snprintf_s(path, sizeof(path), sizeof(path) - 1,
-        "%s/dev/__parameters__", STARTUP_INIT_UT_PATH) < 0) {
-        return;
-    }
-    if (mkdir(path, S_IRWXU | S_IRWXG | S_IRWXO) != 0 && errno != EEXIST) {
-        return;
-    }
-    InitParamWorkSpace(READ_WRITE, nullptr);
     ParamWorkSpace *ps = GetParamWorkSpace();
     if (ps == nullptr) {
         return;
@@ -201,6 +248,33 @@ static void InitEnv()
         ps->workSpace[WORKSPACE_INDEX_BASE]->spaceIndex = WORKSPACE_INDEX_BASE;
     }
     PARAM_SET_FLAG(ps->flags, WORKSPACE_FLAGS_INIT);
+}
+
+static void InitEnv()
+{
+    if (g_envInited) {
+        return;
+    }
+    g_envInited = true;
+    if (mkdir(STARTUP_INIT_UT_PATH, S_IRWXU | S_IRWXG | S_IRWXO) != 0 && errno != EEXIST) {
+        return;
+    }
+    char path[FILENAME_LEN_MAX] = {0};
+    if (snprintf_s(path, sizeof(path), sizeof(path) - 1, "%s/dev", STARTUP_INIT_UT_PATH) < 0) {
+        return;
+    }
+    if (mkdir(path, S_IRWXU | S_IRWXG | S_IRWXO) != 0 && errno != EEXIST) {
+        return;
+    }
+    if (snprintf_s(path, sizeof(path), sizeof(path) - 1,
+        "%s/dev/__parameters__", STARTUP_INIT_UT_PATH) < 0) {
+        return;
+    }
+    if (mkdir(path, S_IRWXU | S_IRWXG | S_IRWXO) != 0 && errno != EEXIST) {
+        return;
+    }
+    InitParamWorkSpace(READ_WRITE, nullptr);
+    EnsureGlobalWorkSpaces();
 }
 
 static void FuzzGetParamMaxLen(const uint8_t *data, size_t size)
@@ -241,13 +315,13 @@ static void FuzzInitWorkSpace(const uint8_t *data, size_t size)
 {
     uint8_t scenario = (size > 0) ? data[0] % INIT_WORKSPACE_SCN_COUNT : 0;
     switch (scenario) {
-        case 0:
+        case IWS_SCN_NULL:
             (void)InitWorkSpace(nullptr, READ_WRITE, SMALL_SPACE_SIZE);
             break;
-        case 1:
+        case IWS_SCN_ALREADY_INIT:
             IwsCaseAlreadyInit();
             break;
-        case 2: {
+        case IWS_SCN_SMALL_SIZE: {
             WorkSpace *ws = AllocBareWorkSpace("fuzz_iws_small");
             if (ws != nullptr) {
                 (void)InitWorkSpace(ws, READ_WRITE, INVALID_SPACE_SIZE);
@@ -255,7 +329,7 @@ static void FuzzInitWorkSpace(const uint8_t *data, size_t size)
             }
             break;
         }
-        case 3: {
+        case IWS_SCN_READ_WRITE: {
             WorkSpace *ws = AllocBareWorkSpace("fuzz_iws_rw");
             if (ws != nullptr) {
                 int ret = InitWorkSpace(ws, READ_WRITE, PARAM_WORKSPACE_DEF);
@@ -266,7 +340,7 @@ static void FuzzInitWorkSpace(const uint8_t *data, size_t size)
             }
             break;
         }
-        case 4:
+        case IWS_SCN_READ_ONLY:
             IwsCaseReadOnly();
             break;
         default:
@@ -278,10 +352,10 @@ static void FuzzCloseWorkSpace(const uint8_t *data, size_t size)
 {
     uint8_t scenario = (size > 0) ? data[0] % CLOSE_WORKSPACE_SCN_COUNT : 0;
     switch (scenario) {
-        case 0:
+        case CWS_SCN_NULL:
             CloseWorkSpace(nullptr);
             break;
-        case 1: {
+        case CWS_SCN_NO_INIT: {
             WorkSpace *ws = AllocBareWorkSpace("fuzz_cws_noinit");
             if (ws != nullptr) {
                 CloseWorkSpace(ws);
@@ -289,7 +363,7 @@ static void FuzzCloseWorkSpace(const uint8_t *data, size_t size)
             }
             break;
         }
-        case 2: {
+        case CWS_SCN_NULL_AREA: {
             WorkSpace *ws = AllocBareWorkSpace("fuzz_cws_nullarea");
             if (ws != nullptr) {
                 PARAM_SET_FLAG(ws->flags, WORKSPACE_FLAGS_INIT);
@@ -299,7 +373,7 @@ static void FuzzCloseWorkSpace(const uint8_t *data, size_t size)
             }
             break;
         }
-        case 3: {
+        case CWS_SCN_FULL: {
             WorkSpace *ws = AllocBareWorkSpace("fuzz_cws_full");
             if (ws != nullptr) {
                 int ret = InitWorkSpace(ws, READ_WRITE, PARAM_WORKSPACE_DEF);
@@ -359,13 +433,13 @@ static void FuzzAddTrieNode(const uint8_t *data, size_t size)
 {
     uint8_t scenario = (size > 0) ? data[0] % ADD_TRIE_NODE_SCN_COUNT : 0;
     switch (scenario) {
-        case 0:
+        case ATN_SCN_NULL:
             (void)AddTrieNode(nullptr, nullptr, 0);
             break;
-        case 1:
+        case ATN_SCN_NO_INIT:
             AtnCaseNoInit();
             break;
-        case 2: {
+        case ATN_SCN_DOT: {
             WorkSpace *ws = CreateLocalWS("fuzz_atn_dot", LOCAL_AREA_SIZE);
             if (ws != nullptr) {
                 const char *key = ".";
@@ -374,10 +448,10 @@ static void FuzzAddTrieNode(const uint8_t *data, size_t size)
             }
             break;
         }
-        case 3:
+        case ATN_SCN_SINGLE:
             AtnCaseSingle();
             break;
-        case 4:
+        case ATN_SCN_MULTI:
             AtnCaseMulti();
             break;
         default:
@@ -441,7 +515,7 @@ static void FuzzAddParamSecurityNode(const uint8_t *data, size_t size)
 {
     uint8_t scenario = (size > 0) ? data[0] % ADD_PARAM_SECURITY_SCN_COUNT : 0;
     switch (scenario) {
-        case 0: {
+        case APSN_SCN_NULL_AUDIT: {
             WorkSpace *ws = CreateLocalWS("fuzz_apsn_valid", LOCAL_AREA_SIZE);
             if (ws != nullptr) {
                 (void)AddParamSecurityNode(ws, nullptr);
@@ -449,13 +523,13 @@ static void FuzzAddParamSecurityNode(const uint8_t *data, size_t size)
             }
             break;
         }
-        case 1:
+        case APSN_SCN_NO_INIT:
             ApsnCaseNoInit();
             break;
-        case 2:
+        case APSN_SCN_NO_MEMBER:
             ApsnCaseNoMember();
             break;
-        case 3:
+        case APSN_SCN_WITH_MEMBER:
             ApsnCaseWithMember();
             break;
         default:
@@ -525,7 +599,7 @@ static void FuzzAddParamNode(const uint8_t *data, size_t size)
 {
     uint8_t scenario = (size > 0) ? data[0] % ADD_PARAM_NODE_SCN_COUNT : 0;
     switch (scenario) {
-        case 0: {
+        case APN_SCN_NULL: {
             WorkSpace *ws = CreateLocalWS("fuzz_apn_null", LOCAL_AREA_SIZE);
             if (ws != nullptr) {
                 const char *val = "val";
@@ -538,13 +612,13 @@ static void FuzzAddParamNode(const uint8_t *data, size_t size)
             }
             break;
         }
-        case 1:
+        case APN_SCN_BIG_VAL:
             ApnCaseBigVal();
             break;
-        case 2:
+        case APN_SCN_NO_INIT:
             ApnCaseNoInit();
             break;
-        case 3: {
+        case APN_SCN_SHORT: {
             WorkSpace *ws = CreateLocalWS("fuzz_apn_short", LOCAL_AREA_SIZE);
             if (ws != nullptr) {
                 const char *key = "test.key";
@@ -555,10 +629,10 @@ static void FuzzAddParamNode(const uint8_t *data, size_t size)
             }
             break;
         }
-        case 4:
+        case APN_SCN_LONG:
             ApnCaseLong();
             break;
-        case 5:
+        case APN_SCN_PERSIST:
             ApnCasePersist();
             break;
         default:
@@ -570,17 +644,17 @@ static void FuzzGetParamNode(const uint8_t *data, size_t size)
 {
     uint8_t scenario = (size > 0) ? data[0] % GET_PARAM_NODE_SCN_COUNT : 0;
     switch (scenario) {
-        case 0:
+        case GPN_SCN_INVALID_INDEX:
             (void)GetParamNode(WORKSPACE_INDEX_BASE + INVALID_INDEX_OFFSET, "nonexistent");
             break;
-        case 1: {
+        case GPN_SCN_EXISTING: {
             (void)AddParamEntry(WORKSPACE_INDEX_BASE, PARAM_TYPE_STRING,
                 "fuzz.getparam", "fuzzval");
             (void)GetParamNode(WORKSPACE_INDEX_BASE, "fuzz.getparam");
             (void)GetParamNode(WORKSPACE_INDEX_BASE, "nonexistent.param");
             break;
         }
-        case 2:
+        case GPN_SCN_ROOT:
             (void)GetParamNode(WORKSPACE_INDEX_DAC, "#");
             break;
         default:
@@ -624,7 +698,7 @@ static void FuzzAddParamEntry(const uint8_t *data, size_t size)
 {
     uint8_t scenario = (size > 0) ? data[0] % ADD_PARAM_ENTRY_SCN_COUNT : 0;
     switch (scenario) {
-        case 0: {
+        case APE_SCN_FUZZ_NAME: {
             size_t nameLen = (size > SELECTOR_BYTE_SIZE)
                 ? (data[SELECTOR_BYTE_SIZE] % FUZZ_NAME_MAX_LEN) + 1 : DEFAULT_NAME_LEN;
             char *name = (char *)calloc(1, nameLen + 1);
@@ -639,10 +713,10 @@ static void FuzzAddParamEntry(const uint8_t *data, size_t size)
             }
             break;
         }
-        case 1:
+        case APE_SCN_EXIST:
             ApeCaseExist();
             break;
-        case 2:
+        case APE_SCN_NULL_WS:
             ApeCaseNullWs();
             break;
         default:
@@ -714,19 +788,19 @@ static void FuzzAddSecurityLabel(const uint8_t *data, size_t size)
 {
     uint8_t scenario = (size > 0) ? data[0] % ADD_SECURITY_LABEL_SCN_COUNT : 0;
     switch (scenario) {
-        case 0:
+        case ASL_SCN_NULL:
             (void)AddSecurityLabel(nullptr);
             break;
-        case 1:
+        case ASL_SCN_NULL_NAME:
             AslCaseNullName();
             break;
-        case 2:
+        case ASL_SCN_NEW:
             AslCaseNewLabel();
             break;
-        case 3:
+        case ASL_SCN_DUP:
             AslCaseDupLabel();
             break;
-        case 4:
+        case ASL_SCN_NULL_WS:
             AslCaseNullWs();
             break;
         default:
@@ -743,31 +817,31 @@ bool FuzzParamTrie(const uint8_t* data, size_t size)
     const uint8_t *rest = data + SELECTOR_BYTE_SIZE;
     size_t restLen = size - SELECTOR_BYTE_SIZE;
     switch (funcId) {
-        case 0:
+        case FUNC_GET_PARAM_MAX_LEN:
             FuzzGetParamMaxLen(rest, restLen);
             break;
-        case 1:
+        case FUNC_INIT_WORKSPACE:
             FuzzInitWorkSpace(rest, restLen);
             break;
-        case 2:
+        case FUNC_CLOSE_WORKSPACE:
             FuzzCloseWorkSpace(rest, restLen);
             break;
-        case 3:
+        case FUNC_ADD_TRIE_NODE:
             FuzzAddTrieNode(rest, restLen);
             break;
-        case 4:
+        case FUNC_ADD_PARAM_SECURITY_NODE:
             FuzzAddParamSecurityNode(rest, restLen);
             break;
-        case 5:
+        case FUNC_ADD_PARAM_NODE:
             FuzzAddParamNode(rest, restLen);
             break;
-        case 6:
+        case FUNC_GET_PARAM_NODE:
             FuzzGetParamNode(rest, restLen);
             break;
-        case 7:
+        case FUNC_ADD_PARAM_ENTRY:
             FuzzAddParamEntry(rest, restLen);
             break;
-        case 8:
+        case FUNC_ADD_SECURITY_LABEL:
             FuzzAddSecurityLabel(rest, restLen);
             break;
         default:
