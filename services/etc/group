@@ -193,3 +193,5 @@ aimgr:x:3092:
 histogram_sa:x:3091:
 pcie_host:x:3826:
 expert:x:1076:
+nearlink_host:x:8020:
+nearlink:x:7030:
