@@ -170,6 +170,7 @@ static void AddInitBootEvent(const char *bootEventName)
 }
 
 #define BOOT_EVENT_BOOT_COMPLETED "bootevent.boot.completed"
+#define BOOT_EVENT_PREBOOT_COMPLETED "bootevent.boot.prebootcompleted"
 
 static void BootEventDestroy(ListNode *node)
 {
@@ -417,6 +418,9 @@ static int BootEventParaFireByName(const char *paramName)
     if (g_bootEventNum > 0) {
         return 0;
     }
+    // First stage vote completed, the system has passed the non-rollback point.
+    SystemWriteParam(BOOT_EVENT_PREBOOT_COMPLETED, "true");
+    INIT_LOGI("first stage boot events are fired, set %s=true", BOOT_EVENT_PREBOOT_COMPLETED);
     HookMgrExecute(GetBootStageHookMgr(), INIT_PRE_BOOT_COMPLETE, NULL, NULL);
     // All parameters are fired, set boot completed now ...
     INIT_LOGI("All boot events are fired, boot complete now ...");
