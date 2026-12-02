@@ -1989,7 +1989,7 @@ protected:
     Service *service_ = nullptr;
 };
 
-// Executor runs once with the reason as its single argument; the "panic" command name is locked to catch accidental renames.
+// Executor runs once; the "panic" name and single-arg reason are locked.
 HWTEST_F(PanicOnCriticalExitTest, Panic_RegisteredExecutor_ExecutesWithReason, TestSize.Level1)
 {
     g_registeredCmdId = AddCmdExecutor("panic", PanicExecSuccess);
