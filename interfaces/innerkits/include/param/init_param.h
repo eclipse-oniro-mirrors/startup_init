@@ -227,6 +227,7 @@ void SystemDumpParameters(int verbose, int index, int (*dump)(const char *fmt, .
 int WatchParamCheck(const char *keyprefix);
 
 void ResetParamSecurityLabel(void);
+int SystemWatchParameterInImage(const char *keyPrefix, ParameterChangePtr callback, void *context);
 
 #ifdef __cplusplus
 #if __cplusplus

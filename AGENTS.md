@@ -198,6 +198,14 @@ External but tightly coupled: `base/security/selinux_adapter` (`*.te`,
 
 ### 3.2 Do-not rules
 
+- **上库默认不允许引入"修改原有规格"导致的行为变更。** Every submission must be
+  checked for behavior changes: any change that alters behavior defined by the
+  existing 规格 (the docs routed in §2, cfg/param semantics, API/return/error-code
+  contracts, boot/service lifecycle behavior) must be strictly scrutinized —
+  spell out exactly which spec is affected, why the behavior change is required,
+  and its compatibility impact, and obtain explicit user/maintainer confirmation
+  before submission. Absent that confirmation, the default answer is **no**:
+  keep the existing behavior and fix the implementation instead of the spec.
 - Do **not** change public API signatures, return values, or error-code enums
   listed in `subsys-boot-init-service.md` (`INIT_OK..INIT_EEXEC`) and
   `subsys-boot-init-sysparam.md` (`PARAM_CODE_*` 100..114) without
@@ -294,6 +302,9 @@ also build `seccomp_filter`; when changing sandbox json, re-check the
       export.
 - [ ] If you changed cfg/para/sandbox/seccomp policy: validate JSON / re-run the
       seccomp policy generator so generated `.so` matches the policy file.
+- [ ] Diff reviewed for behavior changes: no change to existing 规格-defined
+      behavior without explicit confirmation (§3.2 first rule); if a behavior
+      change is unavoidable, it is called out in the final response.
 - [ ] Re-read §3 for every rule that touches your diff; none violated.
 
 ### 4.5 Done definition & final response

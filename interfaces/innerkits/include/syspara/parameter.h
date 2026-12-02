@@ -191,6 +191,8 @@ const char *AclGetBiosReleaseDate(void);
     "Permission verification failed. The application does not have " \
     "the permission required to call the API."
 
+#define BOARD_INFO_INVALID_PARAM_CODE 401
+
 int GetPerformanceClass(void);
 
 /**
@@ -223,6 +225,7 @@ const char *GetDistributionOSVersion(void);
 int GetDistributionOSApiVersion(void);
 const char *GetDistributionOSApiName(void);
 const char *GetDistributionOSReleaseType(void);
+int WatchParameterInImage(const char *keyprefix, ParameterChgPtr callback, void *context);
 
 #ifdef __cplusplus
 #if __cplusplus

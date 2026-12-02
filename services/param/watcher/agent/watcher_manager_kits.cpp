@@ -179,6 +179,41 @@ int32_t WatcherManagerKits::AddWatcher(const std::string &keyPrefix, ParameterCh
     return 0;
 }
 
+int32_t WatcherManagerKits::AddWatcherInImage(const std::string &keyPrefix, ParameterChangePtr callback, void *context)
+{
+    auto watcherManager = GetService();
+    WATCHER_CHECK_DUMPE(watcherManager != nullptr, return PARAM_WATCHER_GET_SERVICE_FAILED,
+        "Failed to get watcher manager");
+
+    // add or get remote agent
+    uint32_t remoteWatcherId = GetRemoteWatcher();
+    WATCHER_CHECK_DUMPE(remoteWatcherId > 0, return -1, "Failed to get remote agent");
+    ParamWatcherKitPtr watcher = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        // must check
+        WATCHER_CHECK(remoteWatcherId > 0, return -1, "Failed to get remote agent");
+        if (watchers_.find(keyPrefix) == watchers_.end()) {
+            watcher = std::make_shared<ParamWatcher>(keyPrefix);
+            WATCHER_CHECK(watcher != nullptr, return -1, "Failed to create watcher for %s", keyPrefix.c_str());
+            int ret = watcher->AddParameterListener(callback, context);
+            WATCHER_CHECK(ret == 0, return ret, "Failed to add callback for %s", keyPrefix.c_str());
+            ret = watcherManager->AddWatcherInImage(keyPrefix, remoteWatcherId);
+            WATCHER_CHECK_DUMPE(ret == 0, return -1, "Failed to add watcher for %s", keyPrefix.c_str());
+            watchers_[keyPrefix] = watcher;
+        } else {
+            watcher = watchers_[keyPrefix];
+            int ret = watcher->AddParameterListener(callback, context);
+            WATCHER_CHECK_DUMPE(ret == 0, return ret, "Failed to add callback for %s", keyPrefix.c_str());
+            ret = watcherManager->RefreshWatcher(keyPrefix, remoteWatcherId);
+            WATCHER_CHECK(ret == 0, return -1,
+                "Failed to refresh watcher for %s %d", keyPrefix.c_str(), remoteWatcherId);
+        }
+    }
+    WATCHER_DUMPI("Add watcher keyPrefix %s remoteWatcherId %u success", keyPrefix.c_str(), remoteWatcherId);
+    return 0;
+}
+
 int32_t WatcherManagerKits::DelWatcher(const std::string &keyPrefix, ParameterChangePtr callback, void *context)
 {
     auto watcherManager = GetService();
@@ -344,6 +379,27 @@ int SystemWatchParameter(const char *keyPrefix, ParameterChangePtr callback, voi
     OHOS::init_param::WatcherManagerKits &instance = OHOS::init_param::WatcherManagerKits::GetInstance();
     if (callback != nullptr) {
         ret = instance.AddWatcher(keyPrefix, callback, context);
+    } else {
+        ret = instance.DelWatcher(keyPrefix, nullptr, nullptr);
+    }
+
+    if (ret != 0) {
+        WATCHER_DUMPE("SystemWatchParameter is failed!keyPrefix is:%s,errNum is:%d", keyPrefix, ret);
+    }
+    return ret;
+}
+
+int SystemWatchParameterInImage(const char *keyPrefix, ParameterChangePtr callback, void *context)
+{
+    WATCHER_CHECK(keyPrefix != nullptr, return PARAM_CODE_INVALID_PARAM, "Invalid prefix");
+    std::string key(keyPrefix);
+    int ret = PreHandleWatchParam(key);
+    if (ret != 0) {
+        return ret;
+    }
+    OHOS::init_param::WatcherManagerKits &instance = OHOS::init_param::WatcherManagerKits::GetInstance();
+    if (callback != nullptr) {
+        ret = instance.AddWatcherInImage(keyPrefix, callback, context);
     } else {
         ret = instance.DelWatcher(keyPrefix, nullptr, nullptr);
     }

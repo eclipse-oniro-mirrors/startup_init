@@ -4297,6 +4297,7 @@ ohos_fuzztest("WatcherManagerLifecycleFuzzTest") {
     "//base/startup/init/services/log:agent_log",
   ]
   external_deps = [
+    "access_token:libtokenid_sdk",
     "bounds_checking_function:libsec_static",
     "c_utils:utils",
     "hilog:libhilog",
