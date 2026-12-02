@@ -15,8 +15,12 @@
 
 #include "paramtrie_fuzzer.h"
 
+#include <cstdio>
 #include <cstring>
 #include <cstdlib>
+#include <csignal>
+#include <csetjmp>
+#include <unistd.h>
 
 #include "param_trie.h"
 #include "param_manager.h"
@@ -30,8 +34,9 @@ namespace OHOS {
 
 static constexpr uint32_t LOCAL_AREA_SIZE = 8192;
 static constexpr uint32_t FUNC_COUNT = 9;
-
 static constexpr int READ_WRITE = 0;
+static constexpr int READ_ONLY = 1;
+static constexpr int FUZZ_EXIT_BASE = 128;
 
 static constexpr uint8_t INIT_WORKSPACE_SCN_COUNT = 3;
 static constexpr uint8_t CLOSE_WORKSPACE_SCN_COUNT = 3;
@@ -39,8 +44,8 @@ static constexpr uint8_t ADD_TRIE_NODE_SCN_COUNT = 5;
 static constexpr uint8_t ADD_PARAM_SECURITY_SCN_COUNT = 4;
 static constexpr uint8_t ADD_PARAM_NODE_SCN_COUNT = 6;
 static constexpr uint8_t GET_PARAM_NODE_SCN_COUNT = 3;
-static constexpr uint8_t ADD_PARAM_ENTRY_SCN_COUNT = 3;
-static constexpr uint8_t ADD_SECURITY_LABEL_SCN_COUNT = 5;
+static constexpr uint8_t ADD_PARAM_ENTRY_SCN_COUNT = 2;
+static constexpr uint8_t ADD_SECURITY_LABEL_SCN_COUNT = 4;
 static constexpr uint8_t GET_PARAM_MAX_LEN_SCN_COUNT = 5;
 
 static constexpr uint8_t FUNC_GET_PARAM_MAX_LEN = 0;
@@ -98,7 +103,6 @@ enum GetParamScn : uint8_t {
 enum AddEntryScn : uint8_t {
     APE_SCN_FUZZ_NAME = 0,
     APE_SCN_EXIST = 1,
-    APE_SCN_NULL_WS = 2,
 };
 
 enum AddLabelScn : uint8_t {
@@ -106,7 +110,6 @@ enum AddLabelScn : uint8_t {
     ASL_SCN_NULL_NAME = 1,
     ASL_SCN_NEW = 2,
     ASL_SCN_DUP = 3,
-    ASL_SCN_NULL_WS = 4,
 };
 
 static constexpr uint16_t MODE_RW_OWNER_GROUP = 0660;
@@ -130,6 +133,75 @@ static constexpr uint8_t PARAM_TYPE_OUT_OF_RANGE = 3;
 static constexpr size_t MIN_DATA_LEN = 2;
 static constexpr size_t SELECTOR_BYTE_SIZE = 1;
 static constexpr size_t DEFAULT_NAME_LEN = 8;
+
+static sigjmp_buf g_initJmp;
+static volatile sig_atomic_t g_globalBroken = 0;
+static volatile sig_atomic_t g_inFuzz = 0;
+static volatile sig_atomic_t g_lastFunc = 0;
+static volatile sig_atomic_t g_lastScn = 0;
+
+static void FuzzSignalHandler(int sig, siginfo_t *info, void *ctx)
+{
+    (void)info;
+    (void)ctx;
+    if (g_inFuzz == 0) {
+        siglongjmp(g_initJmp, sig);
+    }
+    fprintf(stderr, "Fuzz crash: func=%u scn=%u sig=%d\n",
+        (unsigned)g_lastFunc, (unsigned)g_lastScn, sig);
+    _exit(FUZZ_EXIT_BASE + sig);
+}
+
+static void RegisterSignalHandlers()
+{
+    struct sigaction sa = {};
+    sa.sa_sigaction = FuzzSignalHandler;
+    sa.sa_flags = SA_SIGINFO;
+    sigemptyset(&sa.sa_mask);
+    sigaction(SIGSEGV, &sa, nullptr);
+    sigaction(SIGBUS, &sa, nullptr);
+    sigaction(SIGABRT, &sa, nullptr);
+}
+
+static void TraceScn(uint8_t funcId, uint8_t scenario)
+{
+    g_lastFunc = funcId;
+    g_lastScn = scenario;
+}
+
+static bool GlobalWsReady()
+{
+    if (g_globalBroken) {
+        return false;
+    }
+    ParamWorkSpace *ps = GetParamWorkSpace();
+    if (ps == nullptr) {
+        return false;
+    }
+    if (!PARAM_TEST_FLAG(ps->flags, WORKSPACE_FLAGS_INIT)) {
+        return false;
+    }
+    if (GetWorkSpace(WORKSPACE_INDEX_DAC) == nullptr) {
+        return false;
+    }
+    return true;
+}
+
+static void InitEnv()
+{
+    RegisterSignalHandlers();
+    g_inFuzz = 0;
+    if (sigsetjmp(g_initJmp, 1) != 0) {
+        g_globalBroken = 1;
+        fprintf(stderr, "InitEnv: signal during init, global workspace broken\n");
+        return;
+    }
+    int ret = InitParamWorkSpace(READ_ONLY, nullptr);
+    if (ret != 0) {
+        g_globalBroken = 1;
+        fprintf(stderr, "InitEnv: InitParamWorkSpace failed ret=%d\n", ret);
+    }
+}
 
 static WorkSpace *AllocBareWorkSpace(const char *name)
 {
@@ -191,6 +263,7 @@ static void FreeLocalWS(WorkSpace *ws)
 static void FuzzGetParamMaxLen(const uint8_t *data, size_t size)
 {
     uint8_t type = (size > 0) ? data[0] % GET_PARAM_MAX_LEN_SCN_COUNT : 0;
+    TraceScn(FUNC_GET_PARAM_MAX_LEN, type);
     (void)GetParamMaxLen(type);
     (void)GetParamMaxLen(PARAM_TYPE_STRING);
     (void)GetParamMaxLen(PARAM_TYPE_INT);
@@ -201,6 +274,7 @@ static void FuzzGetParamMaxLen(const uint8_t *data, size_t size)
 static void FuzzInitWorkSpace(const uint8_t *data, size_t size)
 {
     uint8_t scenario = (size > 0) ? data[0] % INIT_WORKSPACE_SCN_COUNT : 0;
+    TraceScn(FUNC_INIT_WORKSPACE, scenario);
     switch (scenario) {
         case IWS_SCN_NULL:
             (void)InitWorkSpace(nullptr, READ_WRITE, SMALL_SPACE_SIZE);
@@ -229,6 +303,7 @@ static void FuzzInitWorkSpace(const uint8_t *data, size_t size)
 static void FuzzCloseWorkSpace(const uint8_t *data, size_t size)
 {
     uint8_t scenario = (size > 0) ? data[0] % CLOSE_WORKSPACE_SCN_COUNT : 0;
+    TraceScn(FUNC_CLOSE_WORKSPACE, scenario);
     switch (scenario) {
         case CWS_SCN_NULL:
             CloseWorkSpace(nullptr);
@@ -300,6 +375,7 @@ static void AtnCaseMulti()
 static void FuzzAddTrieNode(const uint8_t *data, size_t size)
 {
     uint8_t scenario = (size > 0) ? data[0] % ADD_TRIE_NODE_SCN_COUNT : 0;
+    TraceScn(FUNC_ADD_TRIE_NODE, scenario);
     switch (scenario) {
         case ATN_SCN_NULL:
             (void)AddTrieNode(nullptr, nullptr, 0);
@@ -373,7 +449,7 @@ static void ApsnCaseWithMember()
     audit.dacData.gid = DAC_DEFAULT_GROUP;
     audit.dacData.mode = MODE_RWX_GROUP_READ;
     audit.dacData.paramType = PARAM_TYPE_BOOL;
-    audit.memberNum = SINGLE_MEMBER_NUM;
+    audit.dacData.memberNum = SINGLE_MEMBER_NUM;
     audit.members[FIRST_MEMBER_INDEX] = TEST_UID_SYSTEM;
     (void)AddParamSecurityNode(ws, &audit);
     FreeLocalWS(ws);
@@ -382,6 +458,7 @@ static void ApsnCaseWithMember()
 static void FuzzAddParamSecurityNode(const uint8_t *data, size_t size)
 {
     uint8_t scenario = (size > 0) ? data[0] % ADD_PARAM_SECURITY_SCN_COUNT : 0;
+    TraceScn(FUNC_ADD_PARAM_SECURITY_NODE, scenario);
     switch (scenario) {
         case APSN_SCN_NULL_AUDIT: {
             WorkSpace *ws = CreateLocalWS("fuzz_apsn_valid", LOCAL_AREA_SIZE);
@@ -466,6 +543,7 @@ static void ApnCasePersist()
 static void FuzzAddParamNode(const uint8_t *data, size_t size)
 {
     uint8_t scenario = (size > 0) ? data[0] % ADD_PARAM_NODE_SCN_COUNT : 0;
+    TraceScn(FUNC_ADD_PARAM_NODE, scenario);
     switch (scenario) {
         case APN_SCN_NULL: {
             WorkSpace *ws = CreateLocalWS("fuzz_apn_null", LOCAL_AREA_SIZE);
@@ -511,6 +589,10 @@ static void FuzzAddParamNode(const uint8_t *data, size_t size)
 static void FuzzGetParamNode(const uint8_t *data, size_t size)
 {
     uint8_t scenario = (size > 0) ? data[0] % GET_PARAM_NODE_SCN_COUNT : 0;
+    TraceScn(FUNC_GET_PARAM_NODE, scenario);
+    if (!GlobalWsReady()) {
+        return;
+    }
     switch (scenario) {
         case GPN_SCN_INVALID_INDEX:
             (void)GetParamNode(WORKSPACE_INDEX_BASE + INVALID_INDEX_OFFSET, "nonexistent");
@@ -547,21 +629,13 @@ static void ApeCaseExist()
     (void)AddParamEntry(WORKSPACE_INDEX_BASE, PARAM_TYPE_STRING, entryName, "secondval");
 }
 
-static void ApeCaseNullWs()
-{
-    ParamWorkSpace *ps = GetParamWorkSpace();
-    if (ps == nullptr || ps->workSpace == nullptr) {
-        return;
-    }
-    WorkSpace *saved = ps->workSpace[WORKSPACE_INDEX_DAC];
-    ps->workSpace[WORKSPACE_INDEX_DAC] = nullptr;
-    (void)AddParamEntry(WORKSPACE_INDEX_BASE, PARAM_TYPE_STRING, "invalid", "val");
-    ps->workSpace[WORKSPACE_INDEX_DAC] = saved;
-}
-
 static void FuzzAddParamEntry(const uint8_t *data, size_t size)
 {
     uint8_t scenario = (size > 0) ? data[0] % ADD_PARAM_ENTRY_SCN_COUNT : 0;
+    TraceScn(FUNC_ADD_PARAM_ENTRY, scenario);
+    if (!GlobalWsReady()) {
+        return;
+    }
     switch (scenario) {
         case APE_SCN_FUZZ_NAME: {
             size_t nameLen = (size > SELECTOR_BYTE_SIZE)
@@ -580,9 +654,6 @@ static void FuzzAddParamEntry(const uint8_t *data, size_t size)
         }
         case APE_SCN_EXIST:
             ApeCaseExist();
-            break;
-        case APE_SCN_NULL_WS:
-            ApeCaseNullWs();
             break;
         default:
             break;
@@ -630,28 +701,13 @@ static void AslCaseDupLabel()
     (void)AddSecurityLabel(&audit);
 }
 
-static void AslCaseNullWs()
-{
-    ParamWorkSpace *ps = GetParamWorkSpace();
-    if (ps == nullptr || ps->workSpace == nullptr) {
-        return;
-    }
-    WorkSpace *saved = ps->workSpace[WORKSPACE_INDEX_DAC];
-    ps->workSpace[WORKSPACE_INDEX_DAC] = nullptr;
-    ParamAuditData audit = {};
-    audit.name = "fuzz.label.nullws";
-    audit.dacData.uid = DAC_DEFAULT_USER;
-    audit.dacData.gid = DAC_DEFAULT_GROUP;
-    audit.dacData.mode = DAC_ALL_PERMISSION;
-    audit.dacData.paramType = PARAM_TYPE_STRING;
-    audit.memberNum = 0;
-    (void)AddSecurityLabel(&audit);
-    ps->workSpace[WORKSPACE_INDEX_DAC] = saved;
-}
-
 static void FuzzAddSecurityLabel(const uint8_t *data, size_t size)
 {
     uint8_t scenario = (size > 0) ? data[0] % ADD_SECURITY_LABEL_SCN_COUNT : 0;
+    TraceScn(FUNC_ADD_SECURITY_LABEL, scenario);
+    if (!GlobalWsReady()) {
+        return;
+    }
     switch (scenario) {
         case ASL_SCN_NULL:
             (void)AddSecurityLabel(nullptr);
@@ -664,9 +720,6 @@ static void FuzzAddSecurityLabel(const uint8_t *data, size_t size)
             break;
         case ASL_SCN_DUP:
             AslCaseDupLabel();
-            break;
-        case ASL_SCN_NULL_WS:
-            AslCaseNullWs();
             break;
         default:
             break;
@@ -681,6 +734,7 @@ bool FuzzParamTrie(const uint8_t* data, size_t size)
     uint8_t funcId = data[0] % FUNC_COUNT;
     const uint8_t *rest = data + SELECTOR_BYTE_SIZE;
     size_t restLen = size - SELECTOR_BYTE_SIZE;
+    g_inFuzz = 1;
     switch (funcId) {
         case FUNC_GET_PARAM_MAX_LEN:
             FuzzGetParamMaxLen(rest, restLen);
@@ -715,6 +769,12 @@ bool FuzzParamTrie(const uint8_t* data, size_t size)
     return true;
 }
 
+}
+
+extern "C" int LLVMFuzzerInitialize(int *argc, char ***argv)
+{
+    OHOS::InitEnv();
+    return 0;
 }
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)

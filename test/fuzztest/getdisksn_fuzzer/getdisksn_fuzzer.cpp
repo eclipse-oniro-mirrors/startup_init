@@ -23,7 +23,6 @@
 namespace OHOS {
 static constexpr int DISK_SN_LEN_VALUE = 65;
 static constexpr int SMALL_SIZE_TEST = 2;
-static constexpr size_t SELECTOR_BYTE_SIZE = 1;
 static constexpr uint8_t SCENARIO_COUNT = 3;
 
 enum GdsScn : uint8_t {
