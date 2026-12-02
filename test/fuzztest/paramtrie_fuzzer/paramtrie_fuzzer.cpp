@@ -35,7 +35,6 @@ namespace OHOS {
 static constexpr uint32_t LOCAL_AREA_SIZE = 8192;
 static constexpr uint32_t FUNC_COUNT = 9;
 static constexpr int READ_WRITE = 0;
-static constexpr int READ_ONLY = 1;
 static constexpr int FUZZ_EXIT_BASE = 128;
 
 static constexpr uint8_t INIT_WORKSPACE_SCN_COUNT = 3;
@@ -454,7 +453,7 @@ static void ApsnCaseWithMember()
     audit.dacData.gid = DAC_DEFAULT_GROUP;
     audit.dacData.mode = MODE_RWX_GROUP_READ;
     audit.dacData.paramType = PARAM_TYPE_BOOL;
-    audit.dacData.memberNum = SINGLE_MEMBER_NUM;
+    audit.memberNum = SINGLE_MEMBER_NUM;
     audit.members[FIRST_MEMBER_INDEX] = TEST_UID_SYSTEM;
     (void)AddParamSecurityNode(ws, &audit);
     FreeLocalWS(ws);
