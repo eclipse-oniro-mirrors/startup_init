@@ -163,6 +163,11 @@ static void RegisterSignalHandlers()
     sigaction(SIGABRT, &sa, nullptr);
 }
 
+static void ReinstallSignalHandlers()
+{
+    RegisterSignalHandlers();
+}
+
 static void TraceScn(uint8_t funcId, uint8_t scenario)
 {
     g_lastFunc = funcId;
@@ -196,7 +201,7 @@ static void InitEnv()
         fprintf(stderr, "InitEnv: signal during init, global workspace broken\n");
         return;
     }
-    int ret = InitParamWorkSpace(READ_ONLY, nullptr);
+    int ret = InitParamWorkSpace(READ_WRITE, nullptr);
     if (ret != 0) {
         g_globalBroken = 1;
         fprintf(stderr, "InitEnv: InitParamWorkSpace failed ret=%d\n", ret);
@@ -779,6 +784,11 @@ extern "C" int LLVMFuzzerInitialize(int *argc, char ***argv)
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
 {
+    static bool signalReinstalled = false;
+    if (!signalReinstalled) {
+        OHOS::ReinstallSignalHandlers();
+        signalReinstalled = true;
+    }
     OHOS::FuzzParamTrie(data, size);
     return 0;
 }
