@@ -76,7 +76,7 @@ SA ID 常量 PARAM_WATCHER_DISTRIBUTED_SERVICE_ID / SYSPARAM_DEVICE_SERVICE_ID �
 | 工具 | 入口 | 子命令/用法 | 说明 | 条目 |
 |---|---|---|---|---|
 | begetctl | `services/begetctl/main.c` | param get/set/wait/dump/ls/shell/save、dump_service、modulectl、reboot、bootchart、set/get loglevel、dac、appspawn_time 等 | init统一调试CLI（命令表见条目） | begetctl CLI |
-| ohos-deviceInfo | `tools/ohos-deviceInfo/src/main.cpp` | get 字段名 / all | 设备信息查询CLI（36字段映射） | ohos-deviceInfo CLI |
+| ohos-deviceInfo | `tools/ohos-deviceInfo/src/main.cpp` | get 字段名 / all | 设备信息查询CLI（field_registry.cpp 注册 11 条字段映射：7 字符串 + 4 整数） | ohos-deviceInfo CLI |
 
 ### 6. 配置声明格式
 

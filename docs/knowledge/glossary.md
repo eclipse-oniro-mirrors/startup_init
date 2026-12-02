@@ -36,7 +36,7 @@ cfg `services` 数组定义的常驻进程实体，运行期结构 `Service`（`
 全局键值对服务，key/value 各上限 96 字节、const 值 4096 字节（`PARAM_NAME_LEN_MAX` 等，`interfaces/innerkits/include/param/init_param.h`）。三类标签：`const.`（不可变，如产品名）、`persist.`（跨重启，存 `/storage/data/system/param/public_persist_parameters`，私有持久化变体在 `/data/service/el1/public/startup/parameters/`，`param_utils.h` 的 `PARAM_PUBLIC/PRIVATE_PERSIST_SAVE_PATH`）、普通可写。`ro.`/`ohos.boot.` 前缀只读（`IS_READY_ONLY`）。存储为按 `.` 分段的二叉 trie，mmap 于 `/dev/__parameters__`（`services/param/base/param_trie.c`）。客户端 API：`SystemGetParameter`（`SystemReadParam`）、`SystemSetParameter`、`SystemWaitParameter`、`WatchParamCheck`/`SystemWatchParameter`。
 
 ## 参数 DAC / MAC
-- DAC：`*.para.dac` 文件按前缀定义 `user:group:mode[:type]`（如 `services/etc/param/ohos.para.dac`），位含读 0x0100/写 0x0080/watch 0x0040（`services/param/adapter/param_dac.c`）。
+- DAC：`*.para.dac` 文件按前缀定义 `user:group:mode[:type]`（如 `services/etc/param/ohos.para.dac`），位含读 0x0100/写 0x0080/watch 0x0040（宏定义于 `services/param/include/param_security.h:37-39`，`param_dac.c` 仅为使用方）。
 - MAC：SELinux 标签从 `parameter_contexts` 加载（`services/param/adapter/param_selinux.c`），每标签独立参数子空间，大小由 `/etc/param/ohos.para.size` 配置。
 违反两者拒绝时错误码为 `DAC_RESULT_FORBIDED=1001` / `SELINUX_RESULT_FORBIDED=1002`。
 

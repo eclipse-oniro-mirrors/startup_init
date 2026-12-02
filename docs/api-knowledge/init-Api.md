@@ -191,7 +191,7 @@
 | 接口定义 | `interfaces/innerkits/include/syspara/parameter.h` |
 | 实现入口 | `interfaces/innerkits/syspara/sysversion.c` |
 | IPC接口码/协议 | 无 |
-| 测试参考 | `test/unittest/deviceinfo`、`tools/ohos-deviceInfo/src/field_registry.cpp`（36字段→getter映射，可作字段全景清单参考） |
+| 测试参考 | `test/unittest/deviceinfo`、`tools/ohos-deviceInfo/src/field_registry.cpp`（注册 11 条字段→getter 映射：7 字符串 + 4 整数，可作字段全景清单参考） |
 
 ## 设备信息 ACL 查询（DeviceInfo SA 3902 客户端）
 
@@ -1140,7 +1140,7 @@
 | 子维度 | 内容 |
 |---|---|
 | 工具入口 | `tools/ohos-deviceInfo/src/main.cpp`（安装于 /system/bin/cli_tool/executable/ohos-deviceInfo） |
-| 子命令表 | get 字段名（查询单字段）；all（全部字段输出）。字段→getter映射36条（`tools/ohos-deviceInfo/src/field_registry.cpp`） |
+| 子命令表 | get 字段名（查询单字段）；all（全部字段输出）。字段→getter映射 11 条：7 字符串 + 4 整数（`tools/ohos-deviceInfo/src/field_registry.cpp:41-51`） |
 | 用法示例 | ohos-deviceInfo get productModel；ohos-deviceInfo all |
 | 获取方式 | 直接执行 |
 
@@ -1148,7 +1148,7 @@
 
 | 子维度 | 内容 |
 |---|---|
-| 接口语义 | libbegetutil设备信息getter的CLI封装（README注明封装11个getter：7字符串+4整数，经36条字段映射暴露） |
+| 接口语义 | libbegetutil设备信息getter的CLI封装（封装11个getter：7字符串+4整数，经 field_registry.cpp 注册的 11 条字段映射暴露；工具 README 中 28/8/36 的描述为陈旧数据，以代码为准） |
 | 典型调用流程 | 解析子命令→field_registry查getter→调用→OutputSuccess格式化输出 |
 | 前置条件 | shell权限 |
 | 后置状态 | 无（只读） |
