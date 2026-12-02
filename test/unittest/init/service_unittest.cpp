@@ -1882,16 +1882,17 @@ HWTEST_F(HighPriorityServiceTest, StopAndTermClearHighPriorithFlag, TestSize.Lev
 // ---------------------------------------------------------------------------
 // HandleServiceExit() panic branch (services/init/init_common_service.c).
 // A critical service that crashes within its crash window triggers panic:
-// the reason "<name> exits <n> times" is passed to a registered panic
-// command executor, and ExecReboot("panic") is used as fallback when the
-// executor is missing or the reason cannot be formatted.
+// the reason "<name> exits <n> times" is the only argument passed to the
+// registered "panic" command executor, and ExecReboot("panic") is used as
+// fallback when the executor is missing or the reason cannot be formatted.
 // ---------------------------------------------------------------------------
 static constexpr int PANIC_CRASH_TIME_SEC = 240; // crash window upper bound, must be > 0
 static int g_failPanicFormat = 0;    // 1=snprintf_s for the panic reason fails
 static int g_panicExecCount = 0;     // how many times the panic executor ran
 static int g_registeredCmdId = -1;   // id returned by AddCmdExecutor("panic", ...)
+static int g_panicArgc = -1;         // argc seen by the panic executor
+static std::string g_panicCmdName;   // command name seen by the panic executor
 static std::string g_panicArg0;
-static std::string g_panicArg1;
 
 // Reuse the snprintf_s wrapper provided by test/mock/libs/src/func_wrapper.cpp.
 // Match the panic reason format "<name> exits <n> times" by its stable head
@@ -1908,14 +1909,14 @@ static size_t PanicFormatHook(char *strDest, size_t destMax, size_t count, const
 static int PanicExecSuccess(int id, const char *name, int argc, const char **argv)
 {
     g_panicExecCount++;
+    g_panicArgc = argc;
+    if (name != nullptr) {
+        g_panicCmdName = name;
+    }
     if ((argv != nullptr) && (argc > 0) && (argv[0] != nullptr)) {
         g_panicArg0 = argv[0];
     }
-    if ((argv != nullptr) && (argc > 1) && (argv[1] != nullptr)) {
-        g_panicArg1 = argv[1];
-    }
     (void)id;
-    (void)name;
     return 0;
 }
 
@@ -1945,8 +1946,9 @@ public:
         g_failPanicFormat = 0;
         g_panicExecCount = 0;
         g_registeredCmdId = -1;
+        g_panicArgc = -1;
+        g_panicCmdName.clear();
         g_panicArg0.clear();
-        g_panicArg1.clear();
         UpdateSnprintfSFunc(nullptr);
         service_ = nullptr;
     }
@@ -1987,8 +1989,7 @@ protected:
     Service *service_ = nullptr;
 };
 
-// Registered executor runs once with the formatted reason; the ExecReboot
-// fallback must not be reached.
+// Executor runs once with the reason as its single argument; the "panic" command name is locked to catch accidental renames.
 HWTEST_F(PanicOnCriticalExitTest, Panic_RegisteredExecutor_ExecutesWithReason, TestSize.Level1)
 {
     g_registeredCmdId = AddCmdExecutor("panic", PanicExecSuccess);
@@ -1999,8 +2000,11 @@ HWTEST_F(PanicOnCriticalExitTest, Panic_RegisteredExecutor_ExecutesWithReason, T
     ServiceReap(service);
 
     EXPECT_EQ(g_panicExecCount, 1);
-    EXPECT_EQ(g_panicArg0, "panic");
-    EXPECT_EQ(g_panicArg1, "test_panic_registered exits 1 times");
+    EXPECT_EQ(g_panicCmdName, "panic");
+    EXPECT_EQ(g_panicArgc, 1);
+    // Keyword match survives reason wording tweaks while locking the crash count.
+    EXPECT_NE(g_panicArg0.find("test_panic_registered"), std::string::npos) << "reason: " << g_panicArg0;
+    EXPECT_NE(g_panicArg0.find("exits 1 times"), std::string::npos) << "reason: " << g_panicArg0;
 }
 
 // panic command is not registered: the executor is never called and the

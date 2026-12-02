@@ -132,7 +132,8 @@ static int DoRebootPanic(int id, const char *name, int argc, const char **argv)
 {
     UNUSED(id);
 #ifndef OHOS_LITE
-    ReportStartupReboot(argv[0]);
+    // Report the mode, not the reason: REBOOT_MODE must stay short (ReportStartupReboot has a 32-byte buffer).
+    ReportStartupReboot("panic");
 #endif
     char str[BUFF_SIZE] = {0};
     int ret = sprintf_s(str, sizeof(str) - 1, "panic caused by %s:", name);

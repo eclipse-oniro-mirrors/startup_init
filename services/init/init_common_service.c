@@ -1136,7 +1136,8 @@ static void ExecCriticalServicePanic(const Service *service)
 #ifndef STARTUP_INIT_TEST
     (void)ModuleMgrScan("init/reboot");
 #endif
-    const char *panicArgs[] = {"panic", panicReason};
+    // Pass the reason only: DoRebootPanic logs "panic caused by panic:" itself; /proc/poweroff_reason gets just the reason.
+    const char *panicArgs[] = {panicReason};
     InitGroupNode *node = GetGroupNode(NODE_TYPE_CMDS, "panic");
     if (node == NULL || node->data.cmd == NULL) {
         // Panic cmd executor is not registered, fall back to ExecReboot
