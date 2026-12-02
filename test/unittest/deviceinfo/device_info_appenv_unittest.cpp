@@ -543,8 +543,8 @@ HWTEST_F(DeviceInfoAppenvUnitTest, LoadEnvConfig_CorruptLinesSkipped, TestSize.L
         "# comment line\n"
         "no_equals_here\n"
         "=missingkey\n"
-        "ALSO_GOOD=2\n"
-        "TOOLONGKEY=" + std::string(257, 'x') + "\n";
+        "ALSO_GOOD=2\n" +
+        std::string(257, 'A') + "=v\n";
     WriteAppenvConf(100, content);
     device_info::DeviceInfoService service(SYSPARAM_DEVICE_SERVICE_ID, false);
     std::map<std::string, std::string> cfg;
