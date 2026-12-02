@@ -78,6 +78,7 @@ public:
     int32_t AddWatcher(const std::string &keyPrefix, uint32_t remoteWatcherId) override;
     int32_t DelWatcher(const std::string &keyPrefix, uint32_t remoteWatcherId) override;
     int32_t RefreshWatcher(const std::string &keyPrefix, uint32_t remoteWatcherId) override;
+    int32_t AddWatcherInImage(const std::string &keyPrefix, uint32_t remoteWatcherId) override;
 protected:
     void OnStart() override;
     void OnStop() override;

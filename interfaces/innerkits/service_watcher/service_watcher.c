@@ -84,3 +84,18 @@ int WatchParameter(const char *keyprefix, ParameterChgPtr callback, void *contex
     return ret;
 #endif
 }
+
+int WatchParameterInImage(const char *keyprefix, ParameterChgPtr callback, void *context)
+{
+    if (keyprefix == NULL) {
+        return EC_INVALID;
+    }
+#ifdef NO_PARAM_WATCHER
+    printf("ParameterWatcher is disabled.");
+    return EC_INVALID;
+#else
+    int ret = SystemWatchParameterInImage(keyprefix, callback, context);
+    BEGET_CHECK_ONLY_ELOG(ret == 0, "WatchParameter failed! the errNum is %d", ret);
+    return ret;
+#endif
+}
