@@ -135,6 +135,7 @@ static constexpr size_t DEFAULT_NAME_LEN = 8;
 
 static sigjmp_buf g_initJmp;
 static volatile sig_atomic_t g_globalBroken = 0;
+static bool g_globalWritable = false;
 static volatile sig_atomic_t g_inFuzz = 0;
 static volatile sig_atomic_t g_lastFunc = 0;
 static volatile sig_atomic_t g_lastScn = 0;
@@ -200,7 +201,8 @@ static void InitEnv()
         fprintf(stderr, "InitEnv: signal during init, global workspace broken\n");
         return;
     }
-    int ret = InitParamWorkSpace(READ_WRITE, nullptr);
+    int ret = InitParamWorkSpace(1, nullptr);
+    g_globalWritable = false;
     if (ret != 0) {
         g_globalBroken = 1;
         fprintf(stderr, "InitEnv: InitParamWorkSpace failed ret=%d\n", ret);
@@ -637,7 +639,7 @@ static void FuzzAddParamEntry(const uint8_t *data, size_t size)
 {
     uint8_t scenario = (size > 0) ? data[0] % ADD_PARAM_ENTRY_SCN_COUNT : 0;
     TraceScn(FUNC_ADD_PARAM_ENTRY, scenario);
-    if (!GlobalWsReady()) {
+    if (!GlobalWsReady() || !g_globalWritable) {
         return;
     }
     switch (scenario) {
@@ -709,7 +711,7 @@ static void FuzzAddSecurityLabel(const uint8_t *data, size_t size)
 {
     uint8_t scenario = (size > 0) ? data[0] % ADD_SECURITY_LABEL_SCN_COUNT : 0;
     TraceScn(FUNC_ADD_SECURITY_LABEL, scenario);
-    if (!GlobalWsReady()) {
+    if (!GlobalWsReady() || !g_globalWritable) {
         return;
     }
     switch (scenario) {
