@@ -31,14 +31,32 @@
  */
 
 #include "begetctl.h"
+#include "init/service_control_test.h"
 #include "param_stub.h"
 #include "securec.h"
 #include "shell.h"
+#include "mock/begetctl_test_hooks.h"
 
 using namespace std;
 using namespace testing::ext;
 
 namespace init_ut {
+
+namespace {
+char g_bootchartParamName[128] = {0};
+char g_bootchartParamValue[128] = {0};
+
+int RecordBootchartParam(const char *name, const char *value)
+{
+    if (strncpy_s(g_bootchartParamName, sizeof(g_bootchartParamName), name,
+        sizeof(g_bootchartParamName) - 1) != EOK ||
+        strncpy_s(g_bootchartParamValue, sizeof(g_bootchartParamValue), value,
+        sizeof(g_bootchartParamValue) - 1) != EOK) {
+        return -1;
+    }
+    return 0;
+}
+} // namespace
 
 /**
  * @brief bootchart 命令测试Fixture
@@ -182,6 +200,39 @@ HWTEST_F(BegetctlBootChartTest, BootChart_Default_ExecutesSuccessfully, TestSize
 
     // Assert
     EXPECT_EQ(ret, 0) << "bootchart 无参数命令应该成功执行";
+}
+
+HWTEST_F(BegetctlBootChartTest, BootChart_StartWhenEnabled_SetsBootchartParam, TestSize.Level1)
+{
+    SystemWriteParam("persist.init.bootchart.enabled", "1");
+    g_bootchartParamName[0] = '\0';
+    g_bootchartParamValue[0] = '\0';
+    char arg0[] = "bootchart";
+    char arg1[] = "start";
+    char* args[] = {arg0, arg1, nullptr};
+
+    TestSetServiceControlParamFunc(RecordBootchartParam);
+    int ret = BShellEnvDirectExecute(GetShellHandle(), 2, args);
+    TestSetServiceControlParamFunc(nullptr);
+    SystemWriteParam("persist.init.bootchart.enabled", "0");
+
+    EXPECT_EQ(ret, 0);
+    EXPECT_STREQ(g_bootchartParamName, "ohos.servicectrl.bootchart");
+    EXPECT_STREQ(g_bootchartParamValue, "start");
+}
+
+HWTEST_F(BegetctlBootChartTest, BootChart_StartWhenDisabledOrUnavailable_SkipsStart, TestSize.Level1)
+{
+    char arg0[] = "bootchart";
+    char arg1[] = "start";
+    char* args[] = {arg0, arg1, nullptr};
+
+    SystemWriteParam("persist.init.bootchart.enabled", "0");
+    EXPECT_EQ(BShellEnvDirectExecute(GetShellHandle(), 2, args), 0);
+
+    HookGetParameter("persist.init.bootchart.enabled", -1, "");
+    EXPECT_EQ(BShellEnvDirectExecute(GetShellHandle(), 2, args), 0);
+    ResetBegetctlCoverageHooks();
 }
 
 } // namespace init_ut

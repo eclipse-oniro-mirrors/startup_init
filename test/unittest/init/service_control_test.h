@@ -32,6 +32,8 @@ extern "C" {
 
 typedef int (*ServiceControlSetParamFunc)(const char *name, const char *value);
 void TestSetServiceControlParamFunc(ServiceControlSetParamFunc func);
+typedef int (*ServiceControlWaitParamFunc)(const char *name, const char *value, int32_t timeout);
+void TestSetServiceControlWaitParamFunc(ServiceControlWaitParamFunc func);
 
 #ifdef SUPPORT_SA_MULTI_USER
 typedef int (*ByUserWaitParamFunc)(const char *name, const char *value, int waitTimeout);

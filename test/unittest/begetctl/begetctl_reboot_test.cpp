@@ -27,6 +27,7 @@
  */
 
 #include "begetctl.h"
+#include "init/service_control_test.h"
 #include "param_stub.h"
 #include "securec.h"
 #include "shell.h"
@@ -36,14 +37,27 @@ using namespace testing::ext;
 
 namespace init_ut {
 
+namespace {
+int IgnoreSetParam(const char *name, const char *value)
+{
+    (void)name;
+    (void)value;
+    return 0;
+}
+} // namespace
+
 class BegetctlRebootTest : public testing::Test {
 protected:
     void SetUp() override
     {
         BShellParamCmdRegister(GetShellHandle(), 0);
+        TestSetServiceControlParamFunc(IgnoreSetParam);
     }
 
-    void TearDown() override {}
+    void TearDown() override
+    {
+        TestSetServiceControlParamFunc(nullptr);
+    }
 };
 
 HWTEST_F(BegetctlRebootTest, Reboot_Default_ExecutesSuccessfully, TestSize.Level1)
@@ -123,6 +137,16 @@ HWTEST_F(BegetctlRebootTest, Reboot_InvalidMode_HandlesGracefully, TestSize.Leve
     char arg1[] = "222222222";
     char* args[] = {arg0, arg1, nullptr};
     int ret = BShellEnvDirectExecute(GetShellHandle(), 2, args);
+    EXPECT_EQ(ret, 0);
+}
+
+HWTEST_F(BegetctlRebootTest, Reboot_WithExtraArguments_ExecutesSuccessfully, TestSize.Level1)
+{
+    char arg0[] = "reboot";
+    char arg1[] = "charge";
+    char arg2[] = "extra";
+    char* args[] = {arg0, arg1, arg2, nullptr};
+    int ret = BShellEnvDirectExecute(GetShellHandle(), 3, args);
     EXPECT_EQ(ret, 0);
 }
 

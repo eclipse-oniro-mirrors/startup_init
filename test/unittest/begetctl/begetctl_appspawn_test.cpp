@@ -22,6 +22,7 @@
  */
 
 #include "begetctl.h"
+#include "mock/begetctl_test_hooks.h"
 #include "param_stub.h"
 #include "securec.h"
 #include "shell.h"
@@ -35,10 +36,19 @@ class BegetctlAppspawnTest : public testing::Test {
 protected:
     void SetUp() override
     {
+        ResetBegetctlCoverageHooks();
+        HookSandbox(true, 0);
+        HookCmdClient();
+        HookPty(0);
+        HookLoop();
+        HookExecve(0);
         BShellParamCmdRegister(GetShellHandle(), 0);
     }
 
-    void TearDown() override {}
+    void TearDown() override
+    {
+        ResetBegetctlCoverageHooks();
+    }
 };
 
 HWTEST_F(BegetctlAppspawnTest, AppspawnTime_GetSpawnTime_ExecutesSuccessfully, TestSize.Level1)
@@ -47,6 +57,8 @@ HWTEST_F(BegetctlAppspawnTest, AppspawnTime_GetSpawnTime_ExecutesSuccessfully, T
     char* args[] = {arg0, nullptr};
     int ret = BShellEnvDirectExecute(GetShellHandle(), 1, args);
     EXPECT_EQ(ret, 0);
+    EXPECT_EQ(GetBegetctlHookCalls().pty, 1);
+    EXPECT_EQ(GetBegetctlHookCalls().name, "init");
 }
 
 } // namespace init_ut

@@ -26,6 +26,7 @@
 #include "param_stub.h"
 #include "securec.h"
 #include "shell.h"
+#include "shell_bas.h"
 
 using namespace std;
 using namespace testing::ext;
@@ -114,6 +115,34 @@ HWTEST_F(BegetctlLogTest, SetLog_WithNegativeValue_HandlesGracefully, TestSize.L
     char arg3[] = "-1";
     char* args[] = {arg0, arg1, arg2, arg3, nullptr};
     int ret = BShellEnvDirectExecute(GetShellHandle(), 4, args);
+    EXPECT_EQ(ret, 0);
+}
+
+HWTEST_F(BegetctlLogTest, SetLog_OverflowValue_ReturnsFailure, TestSize.Level1)
+{
+    char arg0[] = "set";
+    char arg1[] = "log";
+    char arg2[] = "level";
+    char arg3[] = "1";
+    char* lookupArgs[] = {arg0, arg1, arg2, arg3, nullptr};
+    BShellCommand *command = BShellEnvGetCmd(GetShellHandle(), 4, lookupArgs);
+    ASSERT_NE(command, nullptr);
+
+    char overflow[] = "999999999999999999999999999999";
+    char* execArgs[] = {arg2, overflow, nullptr};
+    EXPECT_EQ(command->executer(GetShellHandle(), 2, execArgs), -1);
+}
+
+HWTEST_F(BegetctlLogTest, GetLog_OutOfRangeLevel_SkipsLevelPrint, TestSize.Level1)
+{
+    SystemWriteParam("persist.init.debug.loglevel", "99");
+    char arg0[] = "get";
+    char arg1[] = "log";
+    char arg2[] = "level";
+    char* args[] = {arg0, arg1, arg2, nullptr};
+
+    int ret = BShellEnvDirectExecute(GetShellHandle(), 3, args);
+
     EXPECT_EQ(ret, 0);
 }
 

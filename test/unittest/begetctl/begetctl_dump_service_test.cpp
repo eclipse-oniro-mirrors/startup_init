@@ -110,4 +110,15 @@ HWTEST_F(BegetctlDumpServiceTest, DumpService_DumpAppspawn_ExecutesSuccessfully,
     EXPECT_EQ(ret, 0);
 }
 
+HWTEST_F(BegetctlDumpServiceTest, DumpService_WithTooManyArguments_ShowsHelp, TestSize.Level1)
+{
+    char arg0[] = "dump_service";
+    char arg1[] = "all";
+    char arg2[] = "extra";
+    char arg3[] = "args";
+    char* args[] = {arg0, arg1, arg2, arg3, nullptr};
+    int ret = BShellEnvDirectExecute(GetShellHandle(), 4, args);
+    EXPECT_EQ(ret, 0);
+}
+
 } // namespace init_ut

@@ -70,4 +70,12 @@ HWTEST_F(BegetctlDacTest, Dac_GetUid_WithEmptyService_HandlesGracefully, TestSiz
     EXPECT_EQ(ret, 0);
 }
 
+HWTEST_F(BegetctlDacTest, Dac_GetGid_WithoutServiceName_ShowsHelp, TestSize.Level1)
+{
+    char arg0[] = "dac";
+    char arg1[] = "gid";
+    char* args[] = {arg0, arg1, nullptr};
+    EXPECT_EQ(BShellEnvDirectExecute(GetShellHandle(), 2, args), 0);
+}
+
 } // namespace init_ut

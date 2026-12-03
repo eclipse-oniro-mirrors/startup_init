@@ -44,14 +44,36 @@ config("begetctl_utest_config") {
 ohos_unittest("init_begetctl_unittest") {
   module_out_path = "init/init"
   ldflags = [
+    "-Wl,--wrap=calloc",
+    "-Wl,--wrap=strdup",
     "-Wl,--wrap=SystemSetParameter",
     "-Wl,--wrap=SystemWaitParameter",
+    "-Wl,--wrap=strcpy_s",
+    "-Wl,--wrap=memcpy_s",
+    "-Wl,--wrap=SystemWriteParam",
+    "-Wl,--wrap=SystemCheckParamExist",
+    "-Wl,--wrap=SystemReadParam",
+    "-Wl,--wrap=SystemSaveParameters",
+    "-Wl,--wrap=InitDefaultNamespace",
+    "-Wl,--wrap=InitSandboxWithName",
+    "-Wl,--wrap=DumpSandboxByName",
+    "-Wl,--wrap=PrepareSandbox",
+    "-Wl,--wrap=EnterDefaultNamespace",
+    "-Wl,--wrap=CloseDefaultNamespace",
+    "-Wl,--wrap=EnterSandbox",
+    "-Wl,--wrap=CmdClientInit",
+    "-Wl,--wrap=InitPtyInterface",
+    "-Wl,--wrap=LE_GetDefaultLoop",
+    "-Wl,--wrap=LE_RunLoop",
+    "-Wl,--wrap=LE_CloseLoop",
+    "-Wl,--wrap=execve",
   ]
 
   # 测试源文件
   sources = [
     # Mock 源文件
     "mock/shell_mock.cpp",
+    "//base/startup/init/test/mock/libs/src/func_wrapper.cpp",
 
     # 测试源文件
     "begetctl_param_basic_test.cpp",
@@ -71,6 +93,7 @@ ohos_unittest("init_begetctl_unittest") {
     "begetctl_log_test.cpp",
     "begetctl_edge_cases_test.cpp",
     "begetctl_advanced_coverage_test.cpp",
+    "//base/startup/init/test/unittest/param/param_shell_unittest.cpp",
 
     # 被测源文件 - begetctl相关
     "//base/startup/init/services/begetctl/begetctl_cmd.c",
@@ -176,7 +199,7 @@ ohos_unittest("init_begetctl_unittest") {
     "//base/startup/init/interfaces/innerkits/socket/init_socket.c",
 
     # reboot模块
-    "//base/startup/init/interfaces/innerkits/reboot/init_reboot_innerkits.c",
+    "//base/startup/init/test/unittest/init/init_reboot_innerkits_test_wrapper.c",
     "//base/startup/init/services/modules/reboot/reboot.c",
     "//base/startup/init/services/modules/reboot/reboot_static.c",
     "//base/startup/init/services/modules/reboot/reboot_misc.c",
@@ -243,6 +266,7 @@ ohos_unittest("init_begetctl_unittest") {
 
   # 包含目录
   include_dirs = [
+    "//base/startup/init/test/mock/libs/include",
     # begetctl 头文件
     "//base/startup/init/services/begetctl",
     "//base/startup/init/services/begetctl/shell",

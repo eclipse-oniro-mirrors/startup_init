@@ -27,6 +27,7 @@
 #include "param_stub.h"
 #include "securec.h"
 #include "shell.h"
+#include "shell_bas.h"
 
 using namespace std;
 using namespace testing::ext;
@@ -98,6 +99,16 @@ HWTEST_F(BegetctlModulectlTest, Modulectl_InvalidCommand_HandlesGracefully, Test
     char* args[] = {arg0, arg1, nullptr};
     int ret = BShellEnvDirectExecute(GetShellHandle(), 2, args);
     EXPECT_GE(ret, 0);
+}
+
+HWTEST_F(BegetctlModulectlTest, Modulectl_ListWithoutArguments_ShowsHelp, TestSize.Level1)
+{
+    char arg0[] = "modulectl";
+    char arg1[] = "list";
+    char* lookup[] = {arg0, arg1, nullptr};
+    BShellCommand *command = BShellEnvGetCmd(GetShellHandle(), 2, lookup);
+    ASSERT_NE(command, nullptr);
+    EXPECT_EQ(command->executer(GetShellHandle(), 0, nullptr), 0);
 }
 
 } // namespace init_ut
