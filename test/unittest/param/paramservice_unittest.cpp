@@ -715,4 +715,38 @@ HWTEST_F(ParamServiceUnitTest, Init_TestPowerCtrl_001, TestSize.Level0)
     ParamServiceStop();
 }
 #endif
+
+HWTEST_F(ParamServiceUnitTest, Init_TestParamServiceStartStop_001, TestSize.Level1)
+{
+    int ret = StartParamService();
+    EXPECT_EQ(ret, 0);
+    ParamServiceStop();
+}
+
+HWTEST_F(ParamServiceUnitTest, Init_TestParamServiceDoubleStop_001, TestSize.Level1)
+{
+    int ret = StartParamService();
+    EXPECT_EQ(ret, 0);
+    ParamServiceStop();
+    ParamServiceStop();
+}
+
+HWTEST_F(ParamServiceUnitTest, Init_TestParamServiceDoubleStart_001, TestSize.Level1)
+{
+    int ret = StartParamService();
+    EXPECT_EQ(ret, 0);
+    ret = StartParamService();
+    EXPECT_EQ(ret, 0);
+    ParamServiceStop();
+}
+
+HWTEST_F(ParamServiceUnitTest, Init_TestParamServiceRestart_001, TestSize.Level1)
+{
+    int ret = StartParamService();
+    EXPECT_EQ(ret, 0);
+    ParamServiceStop();
+    ret = StartParamService();
+    EXPECT_EQ(ret, 0);
+    ParamServiceStop();
+}
 }  // namespace init_ut

@@ -264,4 +264,56 @@ HWTEST_F(SandboxUnitTest, TestGetNamespaceFd, TestSize.Level1) {
     ret1 = GetNamespaceFd(cSandboxJsonPth);
     EXPECT_GT(ret1, 1);
 }
+
+HWTEST_F(SandboxUnitTest, TestDestroySandboxNullName, TestSize.Level1) {
+    DestroySandbox(nullptr);
+    DestroySandbox("nonexistent_sandbox");
+    SUCCEED();
+}
+
+HWTEST_F(SandboxUnitTest, TestPrepareSandboxNullName, TestSize.Level1) {
+    int ret = PrepareSandbox(nullptr);
+    EXPECT_EQ(ret, -1);
+}
+
+HWTEST_F(SandboxUnitTest, TestInitSandboxWithLongName, TestSize.Level1) {
+    char longName[256] = {0};
+    memset_s(longName, sizeof(longName), 'a', 255);
+    bool ret = InitSandboxWithName(longName);
+    EXPECT_FALSE(ret);
+}
+
+HWTEST_F(SandboxUnitTest, TestCloseDefaultNamespace, TestSize.Level1) {
+    InitDefaultNamespace();
+    CloseDefaultNamespace();
+    SUCCEED();
+}
+
+HWTEST_F(SandboxUnitTest, TestSandboxMissingRootPath, TestSize.Level1) {
+    cJSON *json = cJSON_CreateObject();
+    cJSON *mountArr = cJSON_CreateArray();
+    cJSON *item = cJSON_CreateObject();
+    cJSON_AddItemToObject(item, "src-path", cJSON_CreateString("/test"));
+    cJSON_AddItemToObject(item, "sandbox-path", cJSON_CreateString("/test"));
+    cJSON_AddItemToArray(mountArr, item);
+    cJSON_AddItemToObject(json, "mount-bind-paths", mountArr);
+    MakeFileByJson(json, SANDBOX_JSON_NAME);
+    InitSandboxWithName(TEST_SANDBOX_NAME);
+    int ret = PrepareSandbox(TEST_SANDBOX_NAME);
+    EXPECT_EQ(ret, -1);
+    DestroySandbox(TEST_SANDBOX_NAME);
+    cJSON_Delete(json);
+}
+
+HWTEST_F(SandboxUnitTest, TestSandboxEmptyMountPaths, TestSize.Level1) {
+    cJSON *json = cJSON_CreateObject();
+    cJSON_AddItemToObject(json, "sandbox-root", cJSON_CreateString("/mnt/sandbox/test"));
+    cJSON_AddItemToObject(json, "mount-bind-paths", cJSON_CreateArray());
+    MakeFileByJson(json, SANDBOX_JSON_NAME);
+    InitSandboxWithName(TEST_SANDBOX_NAME);
+    int ret = PrepareSandbox(TEST_SANDBOX_NAME);
+    EXPECT_EQ(ret, -1);
+    DestroySandbox(TEST_SANDBOX_NAME);
+    cJSON_Delete(json);
+}
 }

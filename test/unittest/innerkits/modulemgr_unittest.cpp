@@ -21,6 +21,7 @@
 #include "init_cmdexecutor.h"
 #include "param_stub.h"
 #include "init_utils.h"
+#include "le_idle.h"
 #include "securec.h"
 
 using namespace testing::ext;
@@ -129,5 +130,38 @@ HWTEST_F(ModuleMgrUnitTest, Init_ModuleMgrTest_ModuleAbnormal001, TestSize.Level
 {
     int ret = InitModuleMgrInstall(nullptr);
     ASSERT_EQ(ret, -1);
+}
+
+HWTEST_F(ModuleMgrUnitTest, Init_ModuleMgrTest_DumpAndUninstall, TestSize.Level1)
+{
+    InitModuleMgrInstall("libbootchart");
+    InitModuleMgrDump();
+    InitModuleMgrUnInstall("libbootchart");
+    InitModuleMgrUnInstall(nullptr);
+    SUCCEED();
+}
+
+HWTEST_F(ModuleMgrUnitTest, Init_ModuleMgrTest_CmdInstallUninstall, TestSize.Level1)
+{
+    const char *installArgv[] = {"libbootchart"};
+    PluginExecCmd("install", 1, installArgv);
+    const char *uninstallArgv[] = {"libbootchart"};
+    PluginExecCmd("uninstall", 1, uninstallArgv);
+    SUCCEED();
+}
+
+HWTEST_F(ModuleMgrUnitTest, Init_ModuleMgrTest_CmdInstallInvalid, TestSize.Level1)
+{
+    int ret = PluginExecCmd("install", 0, nullptr);
+    EXPECT_EQ(ret, -1);
+    ret = PluginExecCmd("uninstall", 0, nullptr);
+    EXPECT_EQ(ret, -1);
+}
+
+HWTEST_F(ModuleMgrUnitTest, Init_ModuleMgrTest_AutorunUninstall, TestSize.Level1)
+{
+    AutorunModuleMgrUnInstall("libbootchart");
+    LE_RunIdle(LE_GetDefaultLoop());
+    SUCCEED();
 }
 }  // namespace init_ut
