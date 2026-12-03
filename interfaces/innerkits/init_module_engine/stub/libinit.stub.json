@@ -10,6 +10,7 @@
     { "name": "HookMgrAdd" },
     { "name": "HookMgrAddEx" },
     { "name": "HookMgrDel" },
+    { "name": "HookMgrExecute" },
     { "name": "GetBootStageHookMgr"},
     { "name": "InitAddGlobalInitHook" },
     { "name": "InitAddPreParamServiceHook" },

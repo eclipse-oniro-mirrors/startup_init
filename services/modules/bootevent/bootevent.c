@@ -170,6 +170,7 @@ static void AddInitBootEvent(const char *bootEventName)
 }
 
 #define BOOT_EVENT_BOOT_COMPLETED "bootevent.boot.completed"
+#define BOOT_EVENT_PREBOOT_COMPLETED "bootevent.boot.prebootcompleted"
 
 static void BootEventDestroy(ListNode *node)
 {
@@ -225,7 +226,7 @@ static int CreateBootEventFile(const char *file, mode_t mode)
         return 0;
     }
     if (errno != ENOENT) {
-        INIT_LOGW("failed access %s, err = %d", file, errno);
+        INIT_LOGW("Failed to access %s, err = %d", file, errno);
         return -1;
     }
     CheckAndCreateDir(file);
@@ -330,13 +331,13 @@ static int ScheduleAsyncReportSysEvent(void)
     TimerHandle timer;
     LE_STATUS status = LE_CreateTimer(LE_GetDefaultLoop(), &timer, AsyncReportSysEvent, NULL);
     if (status != LE_SUCCESS) {
-        INIT_LOGE("failed create timer for AsyncReportSysEvent");
+        INIT_LOGE("Failed to create timer for AsyncReportSysEvent");
         return -1;
     }
     status = LE_StartTimer(LE_GetDefaultLoop(), timer, 0, 0);
     if (status != LE_SUCCESS) {
         LE_StopTimer(LE_GetDefaultLoop(), timer);
-        INIT_LOGE("failed start timer for AsyncReportSysEvent");
+        INIT_LOGE("Failed to start timer for AsyncReportSysEvent");
         return -1;
     }
     return 0;
@@ -355,14 +356,14 @@ static int ScheduleDelayedHookMgrExecute(void)
     TimerHandle timer;
     LE_STATUS status = LE_CreateTimer(LE_GetDefaultLoop(), &timer, DelayedHookMgrExecute, NULL);
     if (status != LE_SUCCESS) {
-        INIT_LOGE("failed create timer for delayed HookMgrExecute");
+        INIT_LOGE("Failed to create timer for delayed HookMgrExecute");
         return -1;
     }
  
     status = LE_StartTimer(LE_GetDefaultLoop(), timer, SLEPP_TIME, 0);
     if (status != LE_SUCCESS) {
         LE_StopTimer(LE_GetDefaultLoop(), timer);
-        INIT_LOGE("failed start timer for delayed HookMgrExecute");
+        INIT_LOGE("Failed to start timer for delayed HookMgrExecute");
         return -1;
     }
     return 0;
@@ -378,7 +379,7 @@ void UpdateBootCount()
     char value[MAX_INT_LEN] = {0};
     size = sizeof(value);
     ret = SystemReadParam("persist.startup.bootcount", value, &size);
-    INIT_ERROR_CHECK (ret == 0, return, "failed read bootcount");
+    INIT_ERROR_CHECK (ret == 0, return, "Failed to read bootcount");
     int bootCount = StringToInt(value, -1);
     INIT_ERROR_CHECK (bootCount != -1, return, "StringToInt failed");
     bootCount++;
@@ -386,7 +387,38 @@ void UpdateBootCount()
     ret = sprintf_s(buffer, sizeof(buffer), "%d", bootCount);
     INIT_ERROR_CHECK (ret > 0, return, "Failed copy bootcount");
     ret = SystemWriteParam("persist.startup.bootcount", buffer);
-    INIT_CHECK_ONLY_ELOG(ret == 0, "failed update bootcount");
+    INIT_CHECK_ONLY_ELOG(ret == 0, "Failed to update bootcount");
+}
+
+static int g_finished = 0;
+static void FinishBoot(void)
+{
+    // All parameters are fired, set boot completed now ...
+    INIT_LOGI("All boot events are fired, boot complete now ...");
+    UpdateBootCount();
+    SystemWriteParam(BOOT_EVENT_BOOT_COMPLETED, "true");
+    SetBootCompleted(true);
+    SaveServiceBootEvent();
+    BootCompleteClearAll();
+#ifndef STARTUP_INIT_TEST
+    if (ScheduleAsyncReportSysEvent() != 0) {
+        INIT_LOGE("Failed to schedule AsyncReportSysEvent, executing directly");
+        ReportSysEvent();
+    }
+    if (ScheduleDelayedHookMgrExecute() != 0) {
+        INIT_LOGE("Failed to schedule delayed HookMgrExecute, executing directly");
+        HookMgrExecute(GetBootStageHookMgr(), INIT_BOOT_COMPLETE, NULL, NULL);
+    }
+#endif
+    RemoveCmdExecutor("bootevent", -1);
+}
+
+static int UpdateBootCompleteHook(const HOOK_INFO *hookInfo, void *executionContext)
+{
+    (void)hookInfo;
+    (void)executionContext;
+    FinishBoot();
+    return 0;
 }
 
 static int BootEventParaFireByName(const char *paramName)
@@ -417,25 +449,19 @@ static int BootEventParaFireByName(const char *paramName)
     if (g_bootEventNum > 0) {
         return 0;
     }
-    HookMgrExecute(GetBootStageHookMgr(), INIT_PRE_BOOT_COMPLETE, NULL, NULL);
-    // All parameters are fired, set boot completed now ...
-    INIT_LOGI("All boot events are fired, boot complete now ...");
-    UpdateBootCount();
-    SystemWriteParam(BOOT_EVENT_BOOT_COMPLETED, "true");
-    SetBootCompleted(true);
-    SaveServiceBootEvent();
-    BootCompleteClearAll();
-#ifndef STARTUP_INIT_TEST
-    if (ScheduleAsyncReportSysEvent() != 0) {
-        INIT_LOGE("failed schedule AsyncReportSysEvent, executing directly");
-        ReportSysEvent();
+    // First stage vote completed, the system has passed the non-rollback point.
+    SystemWriteParam(BOOT_EVENT_PREBOOT_COMPLETED, "true");
+    INIT_LOGI("first stage boot events are fired, set %s=true", BOOT_EVENT_PREBOOT_COMPLETED);
+    // Let plugins tell us whether an update boot complete vote is needed.
+    UPDATE_BOOT_COMPLETE_CTX ctx = {0};
+    HookMgrExecute(GetBootStageHookMgr(), INIT_PRE_BOOT_COMPLETE, (void *)&ctx, NULL);
+    if (ctx.needUpdateBootComplete != 0) {
+        INIT_LOGI("wait for update boot complete");
+        HookMgrAdd(GetBootStageHookMgr(), INIT_BOOT_DEFER_COMPLETE, 0, UpdateBootCompleteHook);
+        return 1;
     }
-    if (ScheduleDelayedHookMgrExecute() != 0) {
-        INIT_LOGE("failed schedule delayed HookMgrExecute, executing directly");
-        HookMgrExecute(GetBootStageHookMgr(), INIT_BOOT_COMPLETE, NULL, NULL);
-    }
-#endif
-    RemoveCmdExecutor("bootevent", -1);
+    // Finish the boot through the update boot complete stage.
+    FinishBoot();
     return 1;
 }
 
@@ -474,7 +500,6 @@ static void ServiceParseBootEventHook(SERVICE_PARSE_CTX *serviceParseCtx)
     }
 }
 
-static int g_finished = 0;
 static int DoBootEventCmd(int id, const char *name, int argc, const char **argv)
 {
     if (g_finished) {
