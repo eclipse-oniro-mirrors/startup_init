@@ -32,6 +32,7 @@ ohos_taihe("run_taihe") {
 }
 
 taihe_shared_library("deviceInfo_taihe_native") {
+  branch_protector_ret = "pac_ret"
   sanitize = {
     cfi = true
     cfi_cross_dso = true

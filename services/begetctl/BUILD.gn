@@ -203,11 +203,6 @@ if (defined(ohos_lite)) {
 
     defines = [ "_GNU_SOURCE" ]
     branch_protector_ret = "pac_ret"
-    sanitize = {
-      cfi = true
-      cfi_cross_dso = true
-      debug = false
-    }
     include_dirs = common_include_dirs
     deps = [
       "//base/startup/init/interfaces/innerkits:libbegetutil",

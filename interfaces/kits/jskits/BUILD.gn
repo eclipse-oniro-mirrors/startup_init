@@ -46,6 +46,7 @@ ohos_shared_library("deviceinfo") {
 }
 
 ohos_shared_library("systemparameter") {
+  branch_protector_ret = "pac_ret"
   include_dirs = [ "src" ]
 
   sources = [
@@ -70,6 +71,7 @@ ohos_shared_library("systemparameter") {
 }
 
 ohos_shared_library("systemparameterenhance") {
+  branch_protector_ret = "pac_ret"
   include_dirs = [ "src" ]
 
   sources = [ "src_enhance/native_parameters_js.cpp" ]
@@ -91,6 +93,7 @@ ohos_shared_library("systemparameterenhance") {
 }
 
 ohos_shared_library("boardinfo") {
+  branch_protector_ret = "pac_ret"
   include_dirs = [
     "//base/startup/init/interfaces/innerkits/include",
     "$root_gen_dir/base/startup/init/interfaces/innerkits",
