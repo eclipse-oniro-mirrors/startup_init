@@ -11,6 +11,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import("//base/startup/init/begetd.gni")
 import("//build/ohos.gni")
 
 ohos_shared_library("deviceinfo_ndk") {
@@ -69,6 +70,9 @@ ohos_shared_library("boardinfo") {
     "ipc:ipc_single",
     "samgr:samgr_proxy",
   ]
+  # boardinfo.so is PC-only: install only when init_feature_custom_sandbox
+  # is true (PC products); non-PC products build but do not package it.
+  install_enable = init_feature_custom_sandbox
   innerapi_tags = [ "ndk" ]
   part_name = "init"
   subsystem_name = "startup"
