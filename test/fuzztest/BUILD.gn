@@ -4790,6 +4790,26 @@ group("fuzztest") {
     ":DelRemoteWatcherFuzzTest",
     ":DelWatcherFuzzTest",
     ":DoFormatFuzzTest",
+    ":CheckAndCreateDirFuzzTest",
+    ":MakeDirFuzzTest",
+    ":MakeDirRecursiveFuzzTest",
+    ":GetRealPathFuzzTest",
+    ":WaitForFileFuzzTest",
+    ":GetServiceGroupIdByPidFuzzTest",
+    ":GetParameterFromCmdLineFuzzTest",
+    ":InRepairModeFuzzTest",
+    ":InRescueModeFuzzTest",
+    ":InUpdaterModeFuzzTest",
+    ":IsPenglaiModeFuzzTest",
+    ":IsBootCompletedFuzzTest",
+    ":DoFsckF2fsFuzzTest",
+    ":DoMountOneItemFuzzTest",
+    ":FsAdjustPartitionNameBySlotFuzzTest",
+    ":GetMountFlagsFuzzTest",
+    ":UpdateUserDataMEDeviceFuzzTest",
+    ":FsManagerDmRemoveDeviceFuzzTest",
+    ":LoadFstabFromCommandLineFuzzTest",
+    ":GetBootSlotsFuzzTest",
     ":DUMPFuzzTest",
     ":FindFstabItemForMountPointFuzzTest",
     ":FindFstabItemForPathFuzzTest",
@@ -4923,3 +4943,386 @@ group("fuzztest") {
   }
 }
 ###############################################################################
+
+ohos_fuzztest("CheckAndCreateDirFuzzTest") {
+  module_out_path = module_output_path
+  fuzz_config_file = "//base/startup/init/test/fuzztest/checkandcreatedir_fuzzer"
+  include_dirs = [
+    "//base/startup/init/interfaces/innerkits/include",
+    "//base/startup/init/test/fuzztest:libfuzz_utils",
+    "//base/startup/init/test/fuzztest/utils/include",
+  ]
+  deps = [
+    "//base/startup/init/interfaces/innerkits:libbegetutil",
+    "//base/startup/init/services/utils:libinit_utils",
+  ]
+  external_deps = [ "bounds_checking_function:libsec_static" ]
+  external_deps += [ "hilog:libhilog" ]
+  cflags = [ "-g", "-O0", "-Wno-unused-variable", "-fno-omit-frame-pointer" ]
+  sources = [ "checkandcreatedir_fuzzer/checkandcreatedir_fuzzer.cpp" ]
+  defines = [ "STARTUP_INIT_TEST" ]
+}
+
+ohos_fuzztest("MakeDirFuzzTest") {
+  module_out_path = module_output_path
+  fuzz_config_file = "//base/startup/init/test/fuzztest/makedir_fuzzer"
+  include_dirs = [
+    "//base/startup/init/interfaces/innerkits/include",
+    "//base/startup/init/test/fuzztest:libfuzz_utils",
+    "//base/startup/init/test/fuzztest/utils/include",
+  ]
+  deps = [
+    "//base/startup/init/interfaces/innerkits:libbegetutil",
+    "//base/startup/init/services/utils:libinit_utils",
+  ]
+  external_deps = [ "bounds_checking_function:libsec_static" ]
+  external_deps += [ "hilog:libhilog" ]
+  cflags = [ "-g", "-O0", "-Wno-unused-variable", "-fno-omit-frame-pointer" ]
+  sources = [ "makedir_fuzzer/makedir_fuzzer.cpp" ]
+  defines = [ "STARTUP_INIT_TEST" ]
+}
+
+ohos_fuzztest("MakeDirRecursiveFuzzTest") {
+  module_out_path = module_output_path
+  fuzz_config_file = "//base/startup/init/test/fuzztest/makedirrecursive_fuzzer"
+  include_dirs = [
+    "//base/startup/init/interfaces/innerkits/include",
+    "//base/startup/init/test/fuzztest:libfuzz_utils",
+    "//base/startup/init/test/fuzztest/utils/include",
+  ]
+  deps = [
+    "//base/startup/init/interfaces/innerkits:libbegetutil",
+    "//base/startup/init/services/utils:libinit_utils",
+  ]
+  external_deps = [ "bounds_checking_function:libsec_static" ]
+  external_deps += [ "hilog:libhilog" ]
+  cflags = [ "-g", "-O0", "-Wno-unused-variable", "-fno-omit-frame-pointer" ]
+  sources = [ "makedirrecursive_fuzzer/makedirrecursive_fuzzer.cpp" ]
+  defines = [ "STARTUP_INIT_TEST" ]
+}
+
+ohos_fuzztest("GetRealPathFuzzTest") {
+  module_out_path = module_output_path
+  fuzz_config_file = "//base/startup/init/test/fuzztest/getrealpath_fuzzer"
+  include_dirs = [
+    "//base/startup/init/interfaces/innerkits/include",
+    "//base/startup/init/test/fuzztest:libfuzz_utils",
+    "//base/startup/init/test/fuzztest/utils/include",
+  ]
+  deps = [
+    "//base/startup/init/interfaces/innerkits:libbegetutil",
+    "//base/startup/init/services/utils:libinit_utils",
+  ]
+  external_deps = [ "bounds_checking_function:libsec_static" ]
+  external_deps += [ "hilog:libhilog" ]
+  cflags = [ "-g", "-O0", "-Wno-unused-variable", "-fno-omit-frame-pointer" ]
+  sources = [ "getrealpath_fuzzer/getrealpath_fuzzer.cpp" ]
+  defines = [ "STARTUP_INIT_TEST" ]
+}
+
+ohos_fuzztest("WaitForFileFuzzTest") {
+  module_out_path = module_output_path
+  fuzz_config_file = "//base/startup/init/test/fuzztest/waitforfile_fuzzer"
+  include_dirs = [
+    "//base/startup/init/interfaces/innerkits/include",
+    "//base/startup/init/test/fuzztest:libfuzz_utils",
+    "//base/startup/init/test/fuzztest/utils/include",
+  ]
+  deps = [
+    "//base/startup/init/interfaces/innerkits:libbegetutil",
+    "//base/startup/init/services/utils:libinit_utils",
+  ]
+  external_deps = [ "bounds_checking_function:libsec_static" ]
+  external_deps += [ "hilog:libhilog" ]
+  cflags = [ "-g", "-O0", "-Wno-unused-variable", "-fno-omit-frame-pointer" ]
+  sources = [ "waitforfile_fuzzer/waitforfile_fuzzer.cpp" ]
+  defines = [ "STARTUP_INIT_TEST" ]
+}
+
+ohos_fuzztest("GetServiceGroupIdByPidFuzzTest") {
+  module_out_path = module_output_path
+  fuzz_config_file = "//base/startup/init/test/fuzztest/getservicegroupidbypid_fuzzer"
+  include_dirs = [
+    "//base/startup/init/interfaces/innerkits/include",
+    "//base/startup/init/test/fuzztest:libfuzz_utils",
+    "//base/startup/init/test/fuzztest/utils/include",
+  ]
+  deps = [
+    "//base/startup/init/interfaces/innerkits:libbegetutil",
+    "//base/startup/init/services/utils:libinit_utils",
+  ]
+  external_deps = [ "bounds_checking_function:libsec_static" ]
+  external_deps += [ "hilog:libhilog" ]
+  cflags = [ "-g", "-O0", "-Wno-unused-variable", "-fno-omit-frame-pointer" ]
+  sources = [
+    "getservicegroupidbypid_fuzzer/getservicegroupidbypid_fuzzer.cpp",
+    "getservicegroupidbypid_fuzzer/getservicegroupidbypid_stub.cpp",
+  ]
+  defines = [ "STARTUP_INIT_TEST" ]
+}
+
+ohos_fuzztest("GetParameterFromCmdLineFuzzTest") {
+  module_out_path = module_output_path
+  fuzz_config_file = "//base/startup/init/test/fuzztest/getparameterfromcmdline_fuzzer"
+  include_dirs = [
+    "//base/startup/init/interfaces/innerkits/include",
+    "//base/startup/init/test/fuzztest:libfuzz_utils",
+    "//base/startup/init/test/fuzztest/utils/include",
+  ]
+  deps = [
+    "//base/startup/init/interfaces/innerkits:libbegetutil",
+    "//base/startup/init/services/utils:libinit_utils",
+  ]
+  external_deps = [ "bounds_checking_function:libsec_static" ]
+  external_deps += [ "hilog:libhilog" ]
+  cflags = [ "-g", "-O0", "-Wno-unused-variable", "-fno-omit-frame-pointer" ]
+  sources = [ "getparameterfromcmdline_fuzzer/getparameterfromcmdline_fuzzer.cpp" ]
+  defines = [ "STARTUP_INIT_TEST" ]
+}
+
+ohos_fuzztest("InRepairModeFuzzTest") {
+  module_out_path = module_output_path
+  fuzz_config_file = "//base/startup/init/test/fuzztest/inrepairmode_fuzzer"
+  include_dirs = [
+    "//base/startup/init/interfaces/innerkits/include",
+    "//base/startup/init/test/fuzztest:libfuzz_utils",
+    "//base/startup/init/test/fuzztest/utils/include",
+  ]
+  deps = [
+    "//base/startup/init/interfaces/innerkits:libbegetutil",
+    "//base/startup/init/services/utils:libinit_utils",
+  ]
+  external_deps = [ "bounds_checking_function:libsec_static" ]
+  external_deps += [ "hilog:libhilog" ]
+  cflags = [ "-g", "-O0", "-Wno-unused-variable", "-fno-omit-frame-pointer" ]
+  sources = [ "inrepairmode_fuzzer/inrepairmode_fuzzer.cpp" ]
+  defines = [ "STARTUP_INIT_TEST" ]
+}
+
+ohos_fuzztest("InRescueModeFuzzTest") {
+  module_out_path = module_output_path
+  fuzz_config_file = "//base/startup/init/test/fuzztest/inrescuemode_fuzzer"
+  include_dirs = [
+    "//base/startup/init/interfaces/innerkits/include",
+    "//base/startup/init/test/fuzztest:libfuzz_utils",
+    "//base/startup/init/test/fuzztest/utils/include",
+  ]
+  deps = [
+    "//base/startup/init/interfaces/innerkits:libbegetutil",
+    "//base/startup/init/services/utils:libinit_utils",
+  ]
+  external_deps = [ "bounds_checking_function:libsec_static" ]
+  external_deps += [ "hilog:libhilog" ]
+  cflags = [ "-g", "-O0", "-Wno-unused-variable", "-fno-omit-frame-pointer" ]
+  sources = [ "inrescuemode_fuzzer/inrescuemode_fuzzer.cpp" ]
+  defines = [ "STARTUP_INIT_TEST" ]
+}
+
+ohos_fuzztest("InUpdaterModeFuzzTest") {
+  module_out_path = module_output_path
+  fuzz_config_file = "//base/startup/init/test/fuzztest/inupdatemode_fuzzer"
+  include_dirs = [
+    "//base/startup/init/interfaces/innerkits/include",
+    "//base/startup/init/test/fuzztest:libfuzz_utils",
+    "//base/startup/init/test/fuzztest/utils/include",
+  ]
+  deps = [
+    "//base/startup/init/interfaces/innerkits:libbegetutil",
+    "//base/startup/init/services/utils:libinit_utils",
+  ]
+  external_deps = [ "bounds_checking_function:libsec_static" ]
+  external_deps += [ "hilog:libhilog" ]
+  cflags = [ "-g", "-O0", "-Wno-unused-variable", "-fno-omit-frame-pointer" ]
+  sources = [ "inupdatemode_fuzzer/inupdatemode_fuzzer.cpp" ]
+  defines = [ "STARTUP_INIT_TEST" ]
+}
+
+ohos_fuzztest("IsPenglaiModeFuzzTest") {
+  module_out_path = module_output_path
+  fuzz_config_file = "//base/startup/init/test/fuzztest/ispenglaimode_fuzzer"
+  include_dirs = [
+    "//base/startup/init/interfaces/innerkits/include",
+    "//base/startup/init/test/fuzztest:libfuzz_utils",
+    "//base/startup/init/test/fuzztest/utils/include",
+  ]
+  deps = [
+    "//base/startup/init/interfaces/innerkits:libbegetutil",
+    "//base/startup/init/services/utils:libinit_utils",
+  ]
+  external_deps = [ "bounds_checking_function:libsec_static" ]
+  external_deps += [ "hilog:libhilog" ]
+  cflags = [ "-g", "-O0", "-Wno-unused-variable", "-fno-omit-frame-pointer" ]
+  sources = [ "ispenglaimode_fuzzer/ispenglaimode_fuzzer.cpp" ]
+  defines = [ "STARTUP_INIT_TEST" ]
+}
+
+ohos_fuzztest("IsBootCompletedFuzzTest") {
+  module_out_path = module_output_path
+  fuzz_config_file = "//base/startup/init/test/fuzztest/isbootcompleted_fuzzer"
+  include_dirs = [
+    "//base/startup/init/interfaces/innerkits/include",
+    "//base/startup/init/test/fuzztest:libfuzz_utils",
+    "//base/startup/init/test/fuzztest/utils/include",
+  ]
+  deps = [
+    "//base/startup/init/interfaces/innerkits:libbegetutil",
+    "//base/startup/init/services/utils:libinit_utils",
+  ]
+  external_deps = [ "bounds_checking_function:libsec_static" ]
+  external_deps += [ "hilog:libhilog" ]
+  cflags = [ "-g", "-O0", "-Wno-unused-variable", "-fno-omit-frame-pointer" ]
+  sources = [ "isbootcompleted_fuzzer/isbootcompleted_fuzzer.cpp" ]
+  defines = [ "STARTUP_INIT_TEST" ]
+}
+
+ohos_fuzztest("DoFsckF2fsFuzzTest") {
+  module_out_path = module_output_path
+  fuzz_config_file = "//base/startup/init/test/fuzztest/dofsckf2fs_fuzzer"
+  include_dirs = [
+    "//base/startup/init/interfaces/innerkits/include",
+    "//base/startup/init/test/fuzztest:libfuzz_utils",
+    "//base/startup/init/test/fuzztest/utils/include",
+  ]
+  deps = [
+    "//base/startup/init/interfaces/innerkits:libbegetutil",
+    "//base/startup/init/interfaces/innerkits/fs_manager:libfsmanager_static",
+  ]
+  external_deps = [ "bounds_checking_function:libsec_static" ]
+  external_deps += [ "hilog:libhilog" ]
+  cflags = [ "-g", "-O0", "-Wno-unused-variable", "-fno-omit-frame-pointer" ]
+  sources = [ "dofsckf2fs_fuzzer/dofsckf2fs_fuzzer.cpp" ]
+  defines = [ "STARTUP_INIT_TEST" ]
+}
+
+ohos_fuzztest("DoMountOneItemFuzzTest") {
+  module_out_path = module_output_path
+  fuzz_config_file = "//base/startup/init/test/fuzztest/domountoneitem_fuzzer"
+  include_dirs = [
+    "//base/startup/init/interfaces/innerkits/include",
+    "//base/startup/init/test/fuzztest:libfuzz_utils",
+    "//base/startup/init/test/fuzztest/utils/include",
+  ]
+  deps = [
+    "//base/startup/init/interfaces/innerkits:libbegetutil",
+    "//base/startup/init/interfaces/innerkits/fs_manager:libfsmanager_static",
+  ]
+  external_deps = [ "bounds_checking_function:libsec_static" ]
+  external_deps += [ "hilog:libhilog" ]
+  cflags = [ "-g", "-O0", "-Wno-unused-variable", "-fno-omit-frame-pointer" ]
+  sources = [ "domountoneitem_fuzzer/domountoneitem_fuzzer.cpp" ]
+  defines = [ "STARTUP_INIT_TEST" ]
+}
+
+ohos_fuzztest("FsAdjustPartitionNameBySlotFuzzTest") {
+  module_out_path = module_output_path
+  fuzz_config_file = "//base/startup/init/test/fuzztest/fsadjustpartitionnamebyslot_fuzzer"
+  include_dirs = [
+    "//base/startup/init/interfaces/innerkits/include",
+    "//base/startup/init/test/fuzztest:libfuzz_utils",
+    "//base/startup/init/test/fuzztest/utils/include",
+  ]
+  deps = [
+    "//base/startup/init/interfaces/innerkits:libbegetutil",
+    "//base/startup/init/interfaces/innerkits/fs_manager:libfsmanager_static",
+  ]
+  external_deps = [ "bounds_checking_function:libsec_static" ]
+  external_deps += [ "hilog:libhilog" ]
+  cflags = [ "-g", "-O0", "-Wno-unused-variable", "-fno-omit-frame-pointer" ]
+  sources = [ "fsadjustpartitionnamebyslot_fuzzer/fsadjustpartitionnamebyslot_fuzzer.cpp" ]
+  defines = [ "STARTUP_INIT_TEST" ]
+}
+
+ohos_fuzztest("GetMountFlagsFuzzTest") {
+  module_out_path = module_output_path
+  fuzz_config_file = "//base/startup/init/test/fuzztest/getmountflags_fuzzer"
+  include_dirs = [
+    "//base/startup/init/interfaces/innerkits/include",
+    "//base/startup/init/test/fuzztest:libfuzz_utils",
+    "//base/startup/init/test/fuzztest/utils/include",
+  ]
+  deps = [
+    "//base/startup/init/interfaces/innerkits:libbegetutil",
+    "//base/startup/init/interfaces/innerkits/fs_manager:libfsmanager_static",
+  ]
+  external_deps = [ "bounds_checking_function:libsec_static" ]
+  external_deps += [ "hilog:libhilog" ]
+  cflags = [ "-g", "-O0", "-Wno-unused-variable", "-fno-omit-frame-pointer" ]
+  sources = [ "getmountflags_fuzzer/getmountflags_fuzzer.cpp" ]
+  defines = [ "STARTUP_INIT_TEST" ]
+}
+
+ohos_fuzztest("UpdateUserDataMEDeviceFuzzTest") {
+  module_out_path = module_output_path
+  fuzz_config_file = "//base/startup/init/test/fuzztest/updateuserdatamedevice_fuzzer"
+  include_dirs = [
+    "//base/startup/init/interfaces/innerkits/include",
+    "//base/startup/init/test/fuzztest:libfuzz_utils",
+    "//base/startup/init/test/fuzztest/utils/include",
+  ]
+  deps = [
+    "//base/startup/init/interfaces/innerkits:libbegetutil",
+    "//base/startup/init/interfaces/innerkits/fs_manager:libfsmanager_static",
+  ]
+  external_deps = [ "bounds_checking_function:libsec_static" ]
+  external_deps += [ "hilog:libhilog" ]
+  cflags = [ "-g", "-O0", "-Wno-unused-variable", "-fno-omit-frame-pointer" ]
+  sources = [ "updateuserdatamedevice_fuzzer/updateuserdatamedevice_fuzzer.cpp" ]
+  defines = [ "STARTUP_INIT_TEST" ]
+}
+
+ohos_fuzztest("FsManagerDmRemoveDeviceFuzzTest") {
+  module_out_path = module_output_path
+  fuzz_config_file = "//base/startup/init/test/fuzztest/fsmanagerdmremovedevice_fuzzer"
+  include_dirs = [
+    "//base/startup/init/interfaces/innerkits/include",
+    "//base/startup/init/test/fuzztest:libfuzz_utils",
+    "//base/startup/init/test/fuzztest/utils/include",
+  ]
+  deps = [
+    "//base/startup/init/interfaces/innerkits:libbegetutil",
+    "//base/startup/init/interfaces/innerkits/fs_manager:libfsmanager_static",
+  ]
+  external_deps = [ "bounds_checking_function:libsec_static" ]
+  external_deps += [ "hilog:libhilog" ]
+  cflags = [ "-g", "-O0", "-Wno-unused-variable", "-fno-omit-frame-pointer" ]
+  sources = [ "fsmanagerdmremovedevice_fuzzer/fsmanagerdmremovedevice_fuzzer.cpp" ]
+  defines = [ "STARTUP_INIT_TEST" ]
+}
+
+ohos_fuzztest("LoadFstabFromCommandLineFuzzTest") {
+  module_out_path = module_output_path
+  fuzz_config_file = "//base/startup/init/test/fuzztest/loadfstabfromcommandline_fuzzer"
+  include_dirs = [
+    "//base/startup/init/interfaces/innerkits/include",
+    "//base/startup/init/test/fuzztest:libfuzz_utils",
+    "//base/startup/init/test/fuzztest/utils/include",
+  ]
+  deps = [
+    "//base/startup/init/interfaces/innerkits:libbegetutil",
+    "//base/startup/init/interfaces/innerkits/fs_manager:libfsmanager_static",
+  ]
+  external_deps = [ "bounds_checking_function:libsec_static" ]
+  external_deps += [ "hilog:libhilog" ]
+  cflags = [ "-g", "-O0", "-Wno-unused-variable", "-fno-omit-frame-pointer" ]
+  sources = [ "loadfstabfromcommandline_fuzzer/loadfstabfromcommandline_fuzzer.cpp" ]
+  defines = [ "STARTUP_INIT_TEST" ]
+}
+
+ohos_fuzztest("GetBootSlotsFuzzTest") {
+  module_out_path = module_output_path
+  fuzz_config_file = "//base/startup/init/test/fuzztest/getbootslots_fuzzer"
+  include_dirs = [
+    "//base/startup/init/interfaces/innerkits/include",
+    "//base/startup/init/test/fuzztest:libfuzz_utils",
+    "//base/startup/init/test/fuzztest/utils/include",
+  ]
+  deps = [
+    "//base/startup/init/interfaces/innerkits:libbegetutil",
+    "//base/startup/init/interfaces/innerkits/fs_manager:libfsmanager_static",
+  ]
+  external_deps = [ "bounds_checking_function:libsec_static" ]
+  external_deps += [ "hilog:libhilog" ]
+  cflags = [ "-g", "-O0", "-Wno-unused-variable", "-fno-omit-frame-pointer" ]
+  sources = [ "getbootslots_fuzzer/getbootslots_fuzzer.cpp" ]
+  defines = [ "STARTUP_INIT_TEST" ]
+}
