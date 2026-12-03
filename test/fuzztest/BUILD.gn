@@ -2676,6 +2676,39 @@ ohos_fuzztest("InitWorkSpaceFuzzTest") {
   defines = [ "STARTUP_INIT_TEST" ]
 }
 
+ohos_fuzztest("ParamTrieFuzzTest") {
+  module_out_path = module_output_path
+  fuzz_config_file = "//base/startup/init/test/fuzztest/paramtrie_fuzzer"
+
+  include_dirs = [
+    "//base/startup/init/services/param/include",
+    "//base/startup/init/interfaces/innerkits/include",
+    "//base/startup/init/interfaces/innerkits/include/param",
+    "//base/startup/init/interfaces/innerkits/include/syspara",
+    "//base/startup/init/services/param/base",
+    "//base/startup/init/services/param/adapter",
+    "//base/startup/init/test/fuzztest/utils/include",
+  ]
+
+  deps = [
+    "//base/startup/init/interfaces/innerkits:libbegetutil",
+    "//base/startup/init/services/param:parameter",
+  ]
+  external_deps = [
+    "bounds_checking_function:libsec_static",
+    "hilog:libhilog",
+  ]
+
+  cflags = [
+    "-g",
+    "-O0",
+    "-Wno-unused-variable",
+    "-fno-omit-frame-pointer",
+  ]
+  sources = [ "paramtrie_fuzzer/paramtrie_fuzzer.cpp" ]
+  defines = [ "STARTUP_INIT_TEST" ]
+}
+
 ohos_fuzztest("SplitParamStringFuzzTest") {
   module_out_path = module_output_path
   fuzz_config_file =
@@ -2962,6 +2995,47 @@ ohos_fuzztest("AclGetDiskSNFuzzTest") {
   ]
   sources = [ "aclgetdisksn_fuzzer/aclgetdisksn_fuzzer.cpp" ]
   defines = [ "STARTUP_INIT_TEST" ]
+}
+
+ohos_fuzztest("GetDiskSNFuzzTest") {
+  module_out_path = module_output_path
+  fuzz_config_file = "//base/startup/init/test/fuzztest/getdisksn_fuzzer"
+
+  include_dirs = [
+    "//base/startup/init/interfaces/innerkits/include",
+    "//base/startup/init/interfaces/innerkits/include/param",
+    "//base/startup/init/interfaces/innerkits/include/syspara",
+    "//base/startup/init/interfaces/innerkits/syspara",
+    "//base/startup/init/services/modules/udid",
+    "//base/startup/init/services/modules/init_hook",
+    "//base/startup/init/services/log",
+    "//base/startup/init/test/fuzztest/utils/include",
+  ]
+
+  deps = [
+    "//base/startup/init/services/param:parameter",
+    "//base/startup/init/services/utils:libinit_utils",
+  ]
+  external_deps = [
+    "bounds_checking_function:libsec_static",
+    "hilog:libhilog",
+  ]
+
+  cflags = [
+    "-g",
+    "-O0",
+    "-Wno-unused-variable",
+    "-fno-omit-frame-pointer",
+  ]
+  sources = [
+    "//base/startup/init/services/modules/udid/udid_comm.c",
+    "//base/startup/init/services/log/init_commlog.c",
+    "getdisksn_fuzzer/getdisksn_fuzzer.cpp",
+  ]
+  defines = [
+    "STARTUP_INIT_TEST",
+    "_GNU_SOURCE",
+  ]
 }
 
 ohos_fuzztest("AddRemoteWatcherFuzzTest") {
@@ -4831,6 +4905,7 @@ group("fuzztest") {
     ":GetDeviceInfoFuzzTest",
     ":GetDeviceNodePermissionsFuzzTest",
     ":GetDeviceUdevConfByDevNodeFuzzTest",
+    ":GetDiskSNFuzzTest",
     ":GetDistributionOSFuzzTest",
     ":GetFeatureVersionFuzzTest",
     ":GetIntParameterCFuzzTest",
@@ -4933,7 +5008,8 @@ group("fuzztest") {
     ":WriteAllFuzzTest",
     ":OnRemoteDiedFuzzTest",
     ":OnStopFuzzTest",
-    ":ParamFuzzTest"
+    ":ParamFuzzTest",
+    ":ParamTrieFuzzTest"
   ]
   if (init_extra_static_modules != "") {
     deps += [
