@@ -146,9 +146,8 @@ static void FuzzSignalHandler(int sig, siginfo_t *info, void *ctx)
     if (g_inFuzz == 0) {
         siglongjmp(g_initJmp, sig);
     }
-    int ret = fprintf(stderr, "Fuzz crash: func=%u scn=%u sig=%d\n",
+    (void)fprintf(stderr, "Fuzz crash: func=%u scn=%u sig=%d\n",
         static_cast<unsigned>(g_lastFunc), static_cast<unsigned>(g_lastScn), sig);
-    (void)ret;
     _exit(FUZZ_EXIT_BASE + sig);
 }
 
