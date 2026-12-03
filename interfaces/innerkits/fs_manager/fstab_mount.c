@@ -99,6 +99,7 @@ static const SUPPORTED_FILE_SYSTEM supportedFileSystems[] = {
     { "ext4", 0 },
     { "f2fs", 1 },
     { "overlay", 0 },
+    { "erofs", 0 },
     { NULL, 0 }
 };
 

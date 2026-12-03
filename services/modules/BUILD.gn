@@ -25,6 +25,9 @@ group("static_modules") {
       "trace:inittrace_static",
       "udid:libudid_static",
     ]
+    if (erofs_enable) {
+      deps += [ "erofs_overlay:liberofsoverlay_static" ]
+    }
     if (build_seccomp) {
       deps += [ "seccomp:libseccomp_static" ]
     }
