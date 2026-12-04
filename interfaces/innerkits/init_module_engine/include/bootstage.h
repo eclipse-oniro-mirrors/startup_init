@@ -82,18 +82,6 @@ __attribute__((always_inline)) inline int InitAddPreParamLoadHook(int prio, Ohos
 }
 
 /**
- * @brief Update boot complete context
- *
- * Passed through INIT_PRE_BOOT_COMPLETE. A plugin sets
- * needUpdateBootComplete to 1 when it needs to do a second stage vote, so
- * that bootevent waits for the INIT_BOOT_DEFER_COMPLETE stage before
- * finishing the boot.
- */
-typedef struct tagUPDATE_BOOT_COMPLETE_CTX {
-    int needUpdateBootComplete;   /* out: 1 means wait for update boot complete */
-} UPDATE_BOOT_COMPLETE_CTX;
-
-/**
  * @brief Parameter load filter context
  */
 typedef struct tagPARAM_LOAD_FILTER_CTX {
