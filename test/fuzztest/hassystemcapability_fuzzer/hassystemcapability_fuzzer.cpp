@@ -18,14 +18,24 @@
 #include "systemcapability.h"
 
 namespace OHOS {
+    constexpr size_t MAX_INPUT_LEN = 200;
+
     bool FuzzHasSystemCapability(const uint8_t* data, size_t size)
     {
-        bool result = false;
-        std::string str(reinterpret_cast<const char*>(data), size);
-        if (!HasSystemCapability(str.c_str())) {
-            result = true;
+        if (size > MAX_INPUT_LEN) {
+            return false;
         }
-        return result;
+        std::string raw(reinterpret_cast<const char*>(data), size);
+        std::string cap(raw.c_str());
+
+        // NULL input branch.
+        (void)HasSystemCapability(nullptr);
+        // No prefix
+        (void)HasSystemCapability(cap.c_str());
+        // With prefix
+        std::string prefixed = "SystemCapability" + cap;
+        (void)HasSystemCapability(prefixed.c_str());
+        return true;
     }
 }
 

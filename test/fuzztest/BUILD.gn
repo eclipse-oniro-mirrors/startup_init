@@ -2002,6 +2002,30 @@ ohos_fuzztest("HasSystemCapabilityFuzzTest") {
   defines = [ "STARTUP_INIT_TEST" ]
 }
 
+ohos_fuzztest("CheckApiVersionGreaterOrEqualFuzzTest") {
+  module_out_path = module_output_path
+  fuzz_config_file =
+      "//base/startup/init/test/fuzztest/checkapiversiongreaterorequal_fuzzer"
+
+  include_dirs = [
+    "//base/startup/init/interfaces/innerkits/include",
+    "//base/startup/init/test/fuzztest/utils/include",
+  ]
+
+  deps = [ "//base/startup/init/interfaces/innerkits:libbegetutil" ]
+  external_deps = [ "bounds_checking_function:libsec_static" ]
+  external_deps += [ "hilog:libhilog" ]
+
+  cflags = [
+    "-g",
+    "-O0",
+    "-Wno-unused-variable",
+    "-fno-omit-frame-pointer",
+  ]
+  sources = [ "checkapiversiongreaterorequal_fuzzer/checkapiversiongreaterorequal_fuzzer.cpp" ]
+  defines = [ "STARTUP_INIT_TEST" ]
+}
+
 ohos_fuzztest("BuildControlMessageFuzzTest") {
   module_out_path = module_output_path
   fuzz_config_file =
@@ -4855,6 +4879,7 @@ group("fuzztest") {
     ":BuildControlMessageFuzzTest",
     ":ChangeSysAttributePermissionsFuzzTest",
     ":CheckAndCreatFileFuzzTest",
+    ":CheckApiVersionGreaterOrEqualFuzzTest",
     ":CheckAppWatchPermissionFuzzTest",
     ":CmdClientInitFuzzTest",
     ":CmdServiceProcessDelClientFuzzTest",
