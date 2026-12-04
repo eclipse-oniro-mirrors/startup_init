@@ -20,6 +20,7 @@
 #include "init_mount.h"
 #include "init.h"
 #include "securec.h"
+#include "switch_root.h"
 using namespace std;
 using namespace testing::ext;
 
@@ -56,5 +57,13 @@ HWTEST_F(MountUnitTest, TestInvalidParam, TestSize.Level1)
 {
     int ret = MountRequriedPartitions(nullptr);
     EXPECT_NE(ret, 0);
+}
+
+HWTEST_F(MountUnitTest, TestSwitchRootNullParam, TestSize.Level1)
+{
+    int ret = SwitchRoot(nullptr);
+    EXPECT_EQ(ret, -1);
+    ret = SwitchRoot("");
+    EXPECT_EQ(ret, -1);
 }
 } // namespace init_ut

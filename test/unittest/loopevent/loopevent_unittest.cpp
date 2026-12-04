@@ -22,6 +22,7 @@
 #include "init_param.h"
 #include "init_utils.h"
 #include "le_epoll.h"
+#include "le_idle.h"
 #include "le_loop.h"
 #include "le_socket.h"
 #include "le_task.h"
@@ -290,11 +291,184 @@ HWTEST_F(LoopEventUnittest, Init_TestLoopAbnormal_001, TestSize.Level1)
     EXPECT_EQ(ret, LE_INVALID_PARAM);
 }
 
+HWTEST_F(LoopEventUnittest, Init_TestSocketTcp_001, TestSize.Level1)
+{
+    int fd = CreateSocket(TASK_TCP | TASK_SERVER, "127.0.0.1:18080");
+    EXPECT_GT(fd, 0);
+    if (fd > 0) {
+        close(fd);
+    }
+}
+
+HWTEST_F(LoopEventUnittest, Init_TestSocketTcpConnect_001, TestSize.Level1)
+{
+    int serverFd = CreateSocket(TASK_TCP | TASK_SERVER, "127.0.0.1:18081");
+    ASSERT_GT(serverFd, 0);
+    int clientFd = CreateSocket(TASK_TCP | TASK_CONNECT, "127.0.0.1:18081");
+    EXPECT_GT(clientFd, 0);
+    if (clientFd > 0) {
+        close(clientFd);
+    }
+    if (serverFd > 0) {
+        close(serverFd);
+    }
+}
+
+HWTEST_F(LoopEventUnittest, Init_TestSocketPipeServer_001, TestSize.Level1)
+{
+    const char *pipePath = "/data/testpipe_ut_socket";
+    int fd = CreateSocket(TASK_PIPE | TASK_SERVER, pipePath);
+    EXPECT_GT(fd, 0);
+    if (fd > 0) {
+        int ret = listenSocket(fd, TASK_PIPE | TASK_SERVER, pipePath);
+        EXPECT_EQ(ret, 0);
+        close(fd);
+    }
+    unlink(pipePath);
+}
+
+HWTEST_F(LoopEventUnittest, Init_TestSocketPipeConnect_001, TestSize.Level1)
+{
+    const char *pipePath = "/data/testpipe_ut_connect";
+    int serverFd = CreateSocket(TASK_PIPE | TASK_SERVER, pipePath);
+    ASSERT_GT(serverFd, 0);
+    int clientFd = CreateSocket(TASK_PIPE | TASK_CONNECT, pipePath);
+    EXPECT_GT(clientFd, 0);
+    if (clientFd > 0) {
+        close(clientFd);
+    }
+    if (serverFd > 0) {
+        close(serverFd);
+    }
+    unlink(pipePath);
+}
+
+HWTEST_F(LoopEventUnittest, Init_TestSocketPipePublic_001, TestSize.Level1)
+{
+    const char *pipePath = "/data/testpipe_ut_public";
+    int fd = CreateSocket(TASK_PIPE | TASK_SERVER | TASK_PUBLIC, pipePath);
+    EXPECT_GT(fd, 0);
+    if (fd > 0) {
+        close(fd);
+    }
+    unlink(pipePath);
+}
+
+HWTEST_F(LoopEventUnittest, Init_TestSocketInvalid_001, TestSize.Level1)
+{
+    int fd = CreateSocket(TASK_TEST, "invalid");
+    EXPECT_EQ(fd, -1);
+    fd = CreateSocket(0, nullptr);
+    EXPECT_EQ(fd, -1);
+}
+
+HWTEST_F(LoopEventUnittest, Init_TestSocketAcceptPipe_001, TestSize.Level1)
+{
+    const char *pipePath = "/data/testpipe_ut_accept";
+    int serverFd = CreateSocket(TASK_PIPE | TASK_SERVER, pipePath);
+    ASSERT_GT(serverFd, 0);
+    int clientFd = CreateSocket(TASK_PIPE | TASK_CONNECT, pipePath);
+    ASSERT_GT(clientFd, 0);
+    int acceptedFd = AcceptSocket(serverFd, TASK_PIPE);
+    EXPECT_GE(acceptedFd, 0);
+    if (acceptedFd >= 0) {
+        close(acceptedFd);
+    }
+    close(clientFd);
+    close(serverFd);
+    unlink(pipePath);
+}
+
+HWTEST_F(LoopEventUnittest, Init_TestSocketAcceptTcp_001, TestSize.Level1)
+{
+    int serverFd = CreateSocket(TASK_TCP | TASK_SERVER, "127.0.0.1:18090");
+    ASSERT_GT(serverFd, 0);
+    int clientFd = CreateSocket(TASK_TCP | TASK_CONNECT, "127.0.0.1:18090");
+    ASSERT_GT(clientFd, 0);
+    int acceptedFd = AcceptSocket(serverFd, TASK_TCP);
+    EXPECT_GE(acceptedFd, 0);
+    if (acceptedFd >= 0) {
+        close(acceptedFd);
+    }
+    close(clientFd);
+    close(serverFd);
+}
+
+HWTEST_F(LoopEventUnittest, Init_TestSocketListenInvalid_001, TestSize.Level1)
+{
+    int ret = listenSocket(-1, TASK_TCP | TASK_SERVER, "127.0.0.1:18082");
+    EXPECT_NE(ret, 0);
+    ret = listenSocket(-1, TASK_PIPE | TASK_SERVER, "/data/testpipe_listen");
+    EXPECT_NE(ret, 0);
+    ret = listenSocket(-1, TASK_TEST, "invalid");
+    EXPECT_EQ(ret, 0);
+}
+
+HWTEST_F(LoopEventUnittest, Init_TestSocketAcceptInvalid_001, TestSize.Level1)
+{
+    int fd = AcceptSocket(-1, TASK_TCP);
+    EXPECT_LT(fd, 0);
+    fd = AcceptSocket(-1, TASK_PIPE);
+    EXPECT_LT(fd, 0);
+    fd = AcceptSocket(-1, TASK_TEST);
+    EXPECT_LT(fd, 0);
+}
+
 HWTEST_F(LoopEventUnittest, Init_TestLoopIdle_001, TestSize.Level1)
 {
     int ret = LE_DelayProc(LE_GetDefaultLoop(), nullptr, nullptr);
     ASSERT_NE(ret, 0);
     LE_DelIdle(nullptr);
+}
+
+static int g_idleCallCount = 0;
+static void TestIdleCallback(IdleHandle handle, void *context)
+{
+    g_idleCallCount++;
+    UNUSED(handle);
+    UNUSED(context);
+}
+
+HWTEST_F(LoopEventUnittest, Init_TestLoopIdle_002, TestSize.Level1)
+{
+    g_idleCallCount = 0;
+    IdleHandle handle = nullptr;
+    LE_STATUS ret = LE_AddIdle(LE_GetDefaultLoop(), &handle, TestIdleCallback, nullptr, 1);
+    EXPECT_EQ(ret, LE_SUCCESS);
+    ASSERT_NE(handle, nullptr);
+    LE_RunIdle(LE_GetDefaultLoop());
+    EXPECT_EQ(g_idleCallCount, 1);
+    LE_DelIdle(handle);
+}
+
+HWTEST_F(LoopEventUnittest, Init_TestLoopIdle_003, TestSize.Level1)
+{
+    g_idleCallCount = 0;
+    IdleHandle handle = nullptr;
+    LE_STATUS ret = LE_AddIdle(LE_GetDefaultLoop(), &handle, TestIdleCallback, nullptr, 1);
+    EXPECT_EQ(ret, LE_SUCCESS);
+    ASSERT_NE(handle, nullptr);
+    LE_RunIdle(LE_GetDefaultLoop());
+    EXPECT_EQ(g_idleCallCount, 1);
+    LE_RunIdle(LE_GetDefaultLoop());
+    EXPECT_EQ(g_idleCallCount, 2);
+    LE_DelIdle(handle);
+    LE_RunIdle(LE_GetDefaultLoop());
+    EXPECT_EQ(g_idleCallCount, 2);
+}
+
+HWTEST_F(LoopEventUnittest, Init_TestLoopIdle_004, TestSize.Level1)
+{
+    g_idleCallCount = 0;
+    int ret = LE_DelayProc(LE_GetDefaultLoop(), TestIdleCallback, nullptr);
+    EXPECT_EQ(ret, LE_SUCCESS);
+}
+
+HWTEST_F(LoopEventUnittest, Init_TestLoopIdle_005, TestSize.Level1)
+{
+    LE_STATUS ret = LE_AddIdle(nullptr, nullptr, nullptr, nullptr, 0);
+    EXPECT_NE(ret, LE_SUCCESS);
+    LE_RunIdle(nullptr);
 }
 
 HWTEST_F(LoopEventUnittest, Init_TestLEFreeBuffer_001, TestSize.Level1)

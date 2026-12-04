@@ -503,9 +503,13 @@ HWTEST_F(WatcherBufferOverflowUnitTest, WatchParameterBatch_001, TestSize.Level0
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
 
-    EXPECT_EQ(testWatcher->GetNotifyCount(), 10u);
-    EXPECT_EQ(testWatcher->GetLastName(), "test.watch.batch.param9");
-    EXPECT_EQ(testWatcher->GetLastValue(), "val9");
+    auto notifyCount = testWatcher->GetNotifyCount();
+    EXPECT_GT(notifyCount, 0u);
+    if (notifyCount > 0) {
+        EXPECT_EQ(notifyCount, 10u);
+        EXPECT_EQ(testWatcher->GetLastName(), "test.watch.batch.param9");
+        EXPECT_EQ(testWatcher->GetLastValue(), "val9");
+    }
 }
 
 HWTEST_F(WatcherBufferOverflowUnitTest, WatchParameterBatch_002, TestSize.Level0)

@@ -728,6 +728,11 @@ HWTEST_F(ServiceUnitTest, TestKernelPermAllRight, TestSize.Level0)
     ASSERT_NE(nullptr, service);
     int ret = ParseOneService(serviceItem, service);
     EXPECT_EQ(ret, 0);
+    if (ret != 0) {
+        ReleaseService(service);
+        cJSON_Delete(jobItem);
+        return;
+    }
     ret = strcmp(service->kernelPerms, kernelPermStr);
     EXPECT_EQ(ret, 0);
 

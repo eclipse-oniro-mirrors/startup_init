@@ -453,9 +453,9 @@ static int BootEventParaFireByName(const char *paramName)
     SystemWriteParam(BOOT_EVENT_PREBOOT_COMPLETED, "true");
     INIT_LOGI("first stage boot events are fired, set %s=true", BOOT_EVENT_PREBOOT_COMPLETED);
     // Let plugins tell us whether an update boot complete vote is needed.
-    UPDATE_BOOT_COMPLETE_CTX ctx = {0};
-    HookMgrExecute(GetBootStageHookMgr(), INIT_PRE_BOOT_COMPLETE, (void *)&ctx, NULL);
-    if (ctx.needUpdateBootComplete != 0) {
+    bool needUpdateBootComplete = false;
+    HookMgrExecute(GetBootStageHookMgr(), INIT_PRE_BOOT_COMPLETE, (void *)&needUpdateBootComplete, NULL);
+    if (needUpdateBootComplete != 0) {
         INIT_LOGI("wait for update boot complete");
         HookMgrAdd(GetBootStageHookMgr(), INIT_BOOT_DEFER_COMPLETE, 0, UpdateBootCompleteHook);
         return 1;
