@@ -455,7 +455,7 @@ static int BootEventParaFireByName(const char *paramName)
     // Let plugins tell us whether an update boot complete vote is needed.
     bool needUpdateBootComplete = false;
     HookMgrExecute(GetBootStageHookMgr(), INIT_PRE_BOOT_COMPLETE, (void *)&needUpdateBootComplete, NULL);
-    if (needUpdateBootComplete != 0) {
+    if (needUpdateBootComplete) {
         INIT_LOGI("wait for update boot complete");
         HookMgrAdd(GetBootStageHookMgr(), INIT_BOOT_DEFER_COMPLETE, 0, UpdateBootCompleteHook);
         return 1;
