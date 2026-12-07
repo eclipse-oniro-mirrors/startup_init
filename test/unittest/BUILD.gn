@@ -539,6 +539,12 @@ ohos_unittest("init_unittest") {
     "//base/startup/init/test/unittest/modules/init_hisysevent_stub.cpp",
   ]
 
+  # for two stage vote
+  sources += [
+    "modules/bootevent_test_wrapper.c",
+    "modules/bootevent_unittest.cpp",
+  ]
+
   include_dirs += [
     "//base/startup/init/services/modules/bootevent",
     "//base/startup/init/services/modules/init_context",
