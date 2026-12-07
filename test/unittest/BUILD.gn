@@ -30,6 +30,7 @@ config("utest_config") {
     "-Dlchown=LchownStub",
     "-Dkill=KillStub",
     "-Dexecve=ExecveStub",
+    "-fno-access-control",
   ]
   cflags_cc = [
     "-Wno-implicit-fallthrough",

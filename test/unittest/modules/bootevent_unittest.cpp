@@ -1,7 +1,3 @@
-#include "gtest/gtest.h"
-#include "gmock/gmock.h"
-#define private public
-#include "begetctl.h"
 /*
  * Copyright (c) 2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -21,7 +17,10 @@
 #include "param_stub.h"
 #include "securec.h"
 #include "shell.h"
-#undef private
+
+#include "gtest/gtest.h"
+#include "gmock/gmock.h"
+#include "begetctl.h"
 
 #include <cstdlib>
 #include <cstring>
@@ -53,7 +52,7 @@ class BootEventParaFireByNameTest : public ::testing::Test {
 protected:
     void SetUp() override
     {
-        TestSetBootEventNum(2);
+        TestSetBootEventNum(2); // add 2 bootevents
         ListNode *list = TestGetBootEventList();
         OH_ListInit(list);
 
