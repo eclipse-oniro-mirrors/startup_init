@@ -309,7 +309,7 @@ static int SetPerms(const Service *service)
             if (chown(XPM_DEV_PATH, 0, xpmGid) != 0) {
                 INIT_LOGW("Failed to chown /dev/xpm, err = %d", errno);
             }
-            if (chmod(XPM_DEV_PATH, S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP) != 0) {
+            if (chmod(XPM_DEV_PATH, S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP | S_IROTH) != 0) {
                 INIT_LOGW("Failed to chmod /dev/xpm, err = %d", errno);
             }
         } else {
