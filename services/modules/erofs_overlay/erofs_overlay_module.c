@@ -62,7 +62,6 @@ static int OverlayCmd(int id, const char *name, int argc, const char **argv)
     return ErofsOverlayBoot();
 }
 
-// 注册启动 hook 和命令
 MODULE_CONSTRUCTOR(void)
 {
     if (AddCmdExecutor("mount_erofs_overlay", OverlayCmd) < 0) {

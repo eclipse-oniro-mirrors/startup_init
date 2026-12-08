@@ -13,11 +13,17 @@
 
 import("//build/ohos.gni")
 
-ohos_source_set("liberofsoverlay_static") {
+ohos_shared_library("erofs_overlay") {
+  branch_protector_ret = "pac_ret"
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
   defines = [ "_GNU_SOURCE" ]
   sources = [
     "erofs_overlay.c",
-    "erofs_overlay_static.c",
+    "erofs_overlay_module.c",
   ]
 
   include_dirs = [
@@ -35,5 +41,8 @@ ohos_source_set("liberofsoverlay_static") {
     cflags = [ "-DWITH_SELINUX" ]
   }
 
-  public_configs = [ "//base/startup/init/interfaces/innerkits/init_module_engine:init_module_engine_exported_config" ]
+  deps = [ "//base/startup/init/interfaces/innerkits/init_module_engine:libinit_module_engine" ]
+  relative_install_dir = "init/autorun"
+  part_name = "init"
+  subsystem_name = "startup"
 }

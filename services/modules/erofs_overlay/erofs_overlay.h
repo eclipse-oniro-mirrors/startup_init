@@ -28,7 +28,7 @@ extern "C" {
 #endif
 #endif
 
-/* Prepare the ext4 store and verify the three-target overlay transaction.
+/* Prepare the F2FS store directory and verify the three-target overlay transaction.
  * OVERLAY_OK: disabled, store-only, or verified overlay view.
  * OVERLAY_ERROR: failure; new overlays rolled back, store/pre-existing mounts may remain.
  * OVERLAY_CLEANUP_INCOMPLETE: cleanup incomplete; no automatic retry in this boot. */

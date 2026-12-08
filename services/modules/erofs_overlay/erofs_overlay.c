@@ -15,14 +15,14 @@
 
 /*
  * EROFS overlay backing store and three-target mount transaction:
- *   /data/overlay/overlay_store.img (ext4) -> loop -> /data/overlay/store
+ *   F2FS /data/overlay/store -> per-partition upper and work directories
  */
 
 #include <errno.h>
 #include <fcntl.h>
 #include <mntent.h>
 #include <stdbool.h>
-#include <signal.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -31,11 +31,7 @@
 #include <sys/mount.h>
 #include <sys/stat.h>
 #include <sys/statfs.h>
-#include <sys/sysmacros.h>
 #include <sys/types.h>
-#include <sys/wait.h>
-#include <linux/loop.h>
-#include <linux/major.h>
 #include <linux/magic.h>
 
 #ifdef WITH_SELINUX
@@ -47,13 +43,9 @@
 #include "parameter.h"
 #include "erofs_overlay.h"
 
-#define IMG_DIR        "/data/overlay"
-#define IMG_PATH       "/data/overlay/overlay_store.img"
-#define IMG_TMP        "/data/overlay/overlay_store.img.tmp"
-#define STORE_MNT      "/data/overlay/store"
-#define IMG_SIZE       (256ULL << 20)
-#define CMD_TIMEOUT_S  30
-#define EXT4_MAGIC_POS 1080
+#define DATA_MNT       "/data"
+#define OVERLAY_DIR    DATA_MNT "/overlay"
+#define STORE_DIR      OVERLAY_DIR "/store"
 #define MAX_PATH_LEN   256
 
 /* Buffer sizes preserve the existing diagnostic and probe limits. */
@@ -63,22 +55,19 @@
 #define OVERLAY_OPTIONS_SIZE 1024
 #define SUB_MOUNT_SOURCE_SIZE 64
 #define FILE_READ_PROBE_SIZE 64
-#define LOOP_READ_PROBE_SIZE 512
 
 #define OVERLAY_DIRECTORY_MODE 0755
-#define IMAGE_FILE_MODE 0600
 #define FILE_MODE_MASK 07777
 #define GROUP_OTHER_WRITE_MASK (S_IWGRP | S_IWOTH)
 #define OVERLAY_ROOT_UID 0
-#define IMAGE_LINK_COUNT 1
 #define MAX_TARGET_OVERLAYS 1
 #define OVERLAY_INVALID_FD (-1)
 
-#define USEC_PER_SECOND 1000000
-#define CMD_POLL_INTERVAL_US 100000
-#define CMD_EXEC_FAILURE_EXIT_CODE 127
-#define EXT4_BLOCK_SIZE_ARG "4096"
 #define OVERLAY_STAGE_PREFIX "overlay-"
+
+/* F2FS ioctl ABI and on-disk feature bit from the kernel's f2fs headers. */
+#define F2FS_GET_FEATURES _IOR(0xf5, 12, uint32_t)
+#define F2FS_CASEFOLD_FEATURE 0x00001000U
 
 #define OVERLAY_SELINUX_CTX "u:object_r:data_overlay_file:s0"
 
@@ -98,27 +87,11 @@ enum {
 };
 
 enum {
-    STORE_MOUNT_ERROR = -1,
-    STORE_MOUNT_ABSENT = 0,
-    STORE_MOUNT_PRESENT = 1,
-};
-
-enum {
     OVERLAY_STATE_TABLE_ERROR = -2,
     OVERLAY_STATE_CONFLICT = -1,
     OVERLAY_STATE_NONE = 0,
     OVERLAY_STATE_MATCH = 1,
 };
-
-/* The ext4 signature is serialized in little-endian byte order. */
-static const unsigned char g_ext4Magic[] = { 0x53, 0xEF };
-
-typedef struct {
-    int devFd;
-    char dev[MAX_PATH_LEN];
-    bool bound;
-    bool mounted;
-} LoopCtx;
 
 /* Writable parameter values must fit in 96 bytes, including the terminator. */
 static char g_lastErr[PARAM_VALUE_LEN_MAX] = {0};
@@ -233,32 +206,27 @@ static int EnsureDir(const char *path, mode_t mode)
     return OVERLAY_OK;
 }
 
-/* Return STORE_MOUNT_PRESENT, STORE_MOUNT_ABSENT or STORE_MOUNT_ERROR. */
-static int FindStoreMount(char *source, size_t size)
+/* Refuse an old loop mount, a bind mount, or any other mount in the private tree. */
+static int CheckStoreMounts(void)
 {
     FILE *fp = fopen("/proc/mounts", "r");
     if (fp == NULL) {
-        return STORE_MOUNT_ERROR;
+        return OVERLAY_ERROR;
     }
+    const size_t prefixLen = sizeof(OVERLAY_DIR) - 1;
     struct mntent *entry;
-    int result = STORE_MOUNT_ABSENT;
+    int result = OVERLAY_OK;
     while ((entry = getmntent(fp)) != NULL) {
-        if (strcmp(entry->mnt_dir, STORE_MNT) != 0) {
-            continue;
-        }
-        /* Never relabel or report success for an unrelated mount. */
-        if (result != STORE_MOUNT_ABSENT || strcmp(entry->mnt_type, "ext4") != 0 || hasmntopt(entry, "rw") == NULL ||
-            strlen(entry->mnt_fsname) >= size) {
-            result = STORE_MOUNT_ERROR;
-            errno = EINVAL;
+        const char *name = entry->mnt_dir;
+        if (strncmp(name, OVERLAY_DIR, prefixLen) == 0 &&
+            (name[prefixLen] == '\0' || name[prefixLen] == '/')) {
+            result = OVERLAY_ERROR;
+            errno = EBUSY;
             break;
         }
-        (void)strcpy(source, entry->mnt_fsname);
-        result = STORE_MOUNT_PRESENT;
-        /* Multiple mounts at the same path are rejected, not taken over. */
     }
     if (ferror(fp)) {
-        result = STORE_MOUNT_ERROR;
+        result = OVERLAY_ERROR;
         errno = EIO;
     }
     int savedErrno = errno;
@@ -267,60 +235,6 @@ static int FindStoreMount(char *source, size_t size)
     return result;
 }
 
-static int RunCmd(char *const argv[], int timeoutSec)
-{
-    pid_t pid = fork();
-    if (pid < 0) {
-        return OVERLAY_ERROR;
-    }
-    if (pid == 0) {
-        execv(argv[0], argv);
-        _exit(CMD_EXEC_FAILURE_EXIT_CODE);
-    }
-
-    int status = 0;
-    for (int i = 0; i < timeoutSec * (USEC_PER_SECOND / CMD_POLL_INTERVAL_US); i++) {
-        pid_t ret = waitpid(pid, &status, WNOHANG);
-        if (ret == pid) {
-            if (WIFEXITED(status) && (WEXITSTATUS(status) == EXIT_SUCCESS)) {
-                return OVERLAY_OK;
-            }
-            errno = EIO;
-            return OVERLAY_ERROR;
-        }
-        if (ret < 0) {
-            return OVERLAY_ERROR;
-        }
-        (void)usleep(CMD_POLL_INTERVAL_US);
-    }
-    (void)kill(pid, SIGKILL);
-    (void)waitpid(pid, &status, 0);
-    errno = ETIMEDOUT;
-    return OVERLAY_ERROR;
-}
-
-static bool IsExt4Image(const char *path)
-{
-    int fd = open(path, O_RDONLY | O_CLOEXEC);
-    if (fd < 0) {
-        return false;
-    }
-    unsigned char magic[sizeof(g_ext4Magic)] = {0};
-    bool ok = false;
-    if ((lseek(fd, EXT4_MAGIC_POS, SEEK_SET) == EXT4_MAGIC_POS) &&
-        (read(fd, magic, sizeof(magic)) == (ssize_t)sizeof(magic))) {
-        ok = memcmp(magic, g_ext4Magic, sizeof(magic)) == 0;
-    }
-    (void)close(fd);
-    return ok;
-}
-
-/*
- * /data/overlay is created at runtime, so it inherits the data_file label.
- * init has no create permission on data_file:file, therefore the directory is
- * relabeled to data_overlay_file (mapped in file_contexts) before the image
- * file is created there.
- */
 static int TagPath(const char *path, const char *expected)
 {
 #ifdef WITH_SELINUX
@@ -340,7 +254,6 @@ static int TagPath(const char *path, const char *expected)
         errno = savedErrno;
         return OVERLAY_ERROR;
     }
-    /* In particular, do this AFTER mounting: the ext4 root is a new inode. */
     if (lsetfilecon(path, expected) != 0) {
         return OVERLAY_ERROR;
     }
@@ -369,7 +282,7 @@ static int CheckProbeLabel(int fd);
 
 /* The parent is labeled first; let new inodes inherit it. Do not change init's
  * process-wide fscreate context, or hide an incompatible active override. */
-static int CreateStoreFile(char *path, bool probe)
+static int CreateProbeFile(char *path)
 {
 #ifdef WITH_SELINUX
     char *context = NULL;
@@ -384,253 +297,7 @@ static int CreateStoreFile(char *path, bool probe)
         return OVERLAY_ERROR;
     }
 #endif
-    int fd = probe ? mkostemp(path, O_CLOEXEC) :
-        open(path, O_RDWR | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, IMAGE_FILE_MODE);
-    if (fd >= 0 && CheckProbeLabel(fd) != OVERLAY_OK) {
-        int savedErrno = errno;
-        (void)close(fd);
-        (void)unlink(path);
-        errno = savedErrno;
-        return OVERLAY_ERROR;
-    }
-    return fd;
-}
-
-static int PrepareImageDirectory(void)
-{
-    if (EnsureDir(IMG_DIR, OVERLAY_DIRECTORY_MODE) != OVERLAY_OK) {
-        SetError("image-dir", errno);
-        return OVERLAY_ERROR;
-    }
-    struct stat st;
-    if (lstat(IMG_DIR, &st) != 0 || st.st_uid != OVERLAY_ROOT_UID ||
-        (st.st_mode & GROUP_OTHER_WRITE_MASK)) {
-        SetError("image-dir-owner", EACCES);
-        return OVERLAY_ERROR;
-    }
-    if (TagOverlayPath(IMG_DIR) != OVERLAY_OK) {
-        SetError("image-dir-label", errno);
-        return OVERLAY_ERROR;
-    }
-    return OVERLAY_OK;
-}
-
-static int ValidateExistingImage(const struct stat *st)
-{
-    if (!S_ISREG(st->st_mode) || st->st_uid != OVERLAY_ROOT_UID ||
-        st->st_nlink != IMAGE_LINK_COUNT || (st->st_mode & GROUP_OTHER_WRITE_MASK)) {
-        SetError("image-owner-mode", EINVAL);
-        return OVERLAY_ERROR;
-    }
-    if (TagOverlayPath(IMG_PATH) != OVERLAY_OK) {
-        SetError("image-label", errno);
-        return OVERLAY_ERROR;
-    }
-    if (!IsExt4Image(IMG_PATH)) {
-        /* Never format an existing image automatically: it may hold user modifications. */
-        SetError("image-invalid", EINVAL);
-        return OVERLAY_ERROR;
-    }
-    PLUGIN_LOGI("image already exists: %s", IMG_PATH);
-    return OVERLAY_OK;
-}
-
-static int PrepareTemporaryImage(void)
-{
-    (void)unlink(IMG_TMP);
-    char temporary[] = IMG_TMP;
-    int fd = CreateStoreFile(temporary, false);
-    if (fd < 0) {
-        SetError("create", errno);
-        return OVERLAY_ERROR;
-    }
-    int rc = posix_fallocate(fd, 0, (off_t)IMG_SIZE);
-    if (rc != 0) {
-        if ((rc == EOPNOTSUPP) || (rc == EINVAL)) {
-            if (ftruncate(fd, (off_t)IMG_SIZE) != 0) {
-                (void)close(fd);
-                (void)unlink(IMG_TMP);
-                SetError("truncate", errno);
-                return OVERLAY_ERROR;
-            }
-        } else {
-            (void)close(fd);
-            (void)unlink(IMG_TMP);
-            SetError("fallocate", rc);
-            return OVERLAY_ERROR;
-        }
-    }
-    (void)fsync(fd);
-    (void)close(fd);
-    return OVERLAY_OK;
-}
-
-static int CreateImage(void)
-{
-    if (PrepareTemporaryImage() != OVERLAY_OK) {
-        return OVERLAY_ERROR;
-    }
-    char *const argv[] = { "/bin/mke2fs", "-F", "-t", "ext4", "-b", EXT4_BLOCK_SIZE_ARG, "-L", "overlay",
-                           "-O", "^casefold", "-E", "nodiscard",
-                           (char *)IMG_TMP, NULL };
-    if (RunCmd(argv, CMD_TIMEOUT_S) != OVERLAY_OK) {
-        (void)unlink(IMG_TMP);
-        SetError("mke2fs", errno);
-        return OVERLAY_ERROR;
-    }
-    if (rename(IMG_TMP, IMG_PATH) != 0) {
-        (void)unlink(IMG_TMP);
-        SetError("rename", errno);
-        return OVERLAY_ERROR;
-    }
-    int dfd = open(IMG_DIR, O_RDONLY | O_CLOEXEC);
-    if (dfd >= 0) {
-        (void)fsync(dfd);
-        (void)close(dfd);
-    }
-    /*
-     * mke2fs runs as a child process; force a global writeback so that the
-     * data is really on f2fs before the loop layer reads it back through the
-     * block device.
-     */
-    sync();
-    PLUGIN_LOGI("image created: %s", IMG_PATH);
-    return OVERLAY_OK;
-}
-
-static int PrepareImage(void)
-{
-    if (PrepareImageDirectory() != OVERLAY_OK) {
-        return OVERLAY_ERROR;
-    }
-    struct stat st;
-    if (lstat(IMG_PATH, &st) == 0) {
-        return ValidateExistingImage(&st);
-    }
-    if (errno != ENOENT) {
-        SetError("image-stat", errno);
-        return OVERLAY_ERROR;
-    }
-    return CreateImage();
-}
-
-/* Read the first bytes through the block device to make sure loop works. */
-static int ProbeLoopDevice(const char *dev)
-{
-    int fd = open(dev, O_RDONLY | O_CLOEXEC);
-    if (fd < 0) {
-        return OVERLAY_ERROR;
-    }
-    unsigned char buf[LOOP_READ_PROBE_SIZE] = {0};
-    ssize_t n = pread(fd, buf, sizeof(buf), 0);
-    int savedErrno = n < 0 ? errno : EIO;
-    (void)close(fd);
-    errno = savedErrno;
-    return (n == (ssize_t)sizeof(buf)) ? OVERLAY_OK : OVERLAY_ERROR;
-}
-
-static int SetupLoop(LoopCtx *ctx)
-{
-    int ctl = open("/dev/loop-control", O_RDWR | O_CLOEXEC);
-    if (ctl < 0) {
-        SetError("open-loop-control", errno);
-        return OVERLAY_ERROR;
-    }
-    int index = ioctl(ctl, LOOP_CTL_GET_FREE);
-    int savedErrno = errno;
-    (void)close(ctl);
-    if (index < 0) {
-        SetError("get-free-loop", savedErrno);
-        return OVERLAY_ERROR;
-    }
-    (void)snprintf(ctx->dev, sizeof(ctx->dev), "/dev/block/loop%d", index);
-
-    int imgFd = open(IMG_PATH, O_RDWR | O_CLOEXEC | O_NOFOLLOW);
-    if (imgFd < 0) {
-        SetError("open-image", errno);
-        return OVERLAY_ERROR;
-    }
-    int devFd = open(ctx->dev, O_RDWR | O_CLOEXEC);
-    if (devFd < 0) {
-        savedErrno = errno;
-        (void)close(imgFd);
-        SetError("open-loop-dev", savedErrno);
-        return OVERLAY_ERROR;
-    }
-    if (ioctl(devFd, LOOP_SET_FD, imgFd) != 0) {
-        savedErrno = errno;
-        (void)close(imgFd);
-        (void)close(devFd);
-        SetError("loop-set-fd", savedErrno);
-        return OVERLAY_ERROR;
-    }
-
-    /*
-     * Keep the loop configuration identical to "losetup <dev> <file>",
-     * without LOOP_SET_STATUS64 or
-     * LO_FLAGS_AUTOCLEAR. The binding stays until LOOP_CLR_FD or reboot;
-     * ReleaseLoop() clears it explicitly on the failure path, and devFd is
-     * kept open until the ext4 mount succeeds.
-     */
-    ctx->devFd = devFd;
-    ctx->bound = true;
-    (void)close(imgFd);
-    return OVERLAY_OK;
-}
-
-/* OVERLAY_CLEANUP_INCOMPLETE prevents automatic retries in this boot. */
-static int ReleaseLoop(LoopCtx *ctx)
-{
-    if (ctx->mounted) {
-        if (umount(STORE_MNT) != 0) {
-            SetError("rollback-umount", errno);
-            (void)close(ctx->devFd);
-            ctx->devFd = OVERLAY_INVALID_FD;
-            return OVERLAY_CLEANUP_INCOMPLETE;
-        }
-        ctx->mounted = false;
-    }
-    if (!ctx->bound) {
-        return OVERLAY_OK;
-    }
-    int result = OVERLAY_OK;
-    if (ioctl(ctx->devFd, LOOP_CLR_FD, 0) != 0) {
-        SetError("rollback-loop", errno);
-        result = OVERLAY_CLEANUP_INCOMPLETE;
-    }
-    (void)close(ctx->devFd);
-    ctx->devFd = OVERLAY_INVALID_FD;
-    ctx->bound = false;
-    return result;
-}
-
-/* An existing mount must be our ext4 loop image before any inode is relabeled.
- * The backing path is checked through sysfs using the existing init rules. */
-static int ValidateStoreSource(const char *source)
-{
-    unsigned int index;
-    char suffix;
-    struct stat st;
-    if (sscanf(source, "/dev/block/loop%u%c", &index, &suffix) != 1 ||
-        stat(source, &st) != 0 || !S_ISBLK(st.st_mode) || major(st.st_rdev) != LOOP_MAJOR) {
-        errno = EXDEV;
-        return OVERLAY_ERROR;
-    }
-    char path[MAX_PATH_LEN];
-    (void)snprintf(path, sizeof(path), "/sys/block/loop%u/loop/backing_file", index);
-    FILE *fp = fopen(path, "r");
-    if (fp == NULL) {
-        return OVERLAY_ERROR;
-    }
-    char backing[MAX_PATH_LEN];
-    bool matches = fgets(backing, sizeof(backing), fp) != NULL &&
-        (strcmp(backing, IMG_PATH "\n") == 0 || strcmp(backing, IMG_PATH) == 0);
-    (void)fclose(fp);
-    if (!matches) {
-        errno = EXDEV;
-        return OVERLAY_ERROR;
-    }
-    return OVERLAY_OK;
+    return mkostemp(path, O_CLOEXEC);
 }
 
 static int CheckProbeLabel(int fd)
@@ -655,12 +322,11 @@ static int CheckProbeLabel(int fd)
     return OVERLAY_OK;
 }
 
-/* A unique, exclusively created file is removed on every exit. fsync verifies
- * loop writeback permissions, not just a successful write to the page cache. */
+/* A unique probe exercises the labeled backing directory and is removed afterwards. */
 static int ProbeStoreReadWrite(void)
 {
-    char path[] = STORE_MNT "/.erofs_store_probe_XXXXXX";
-    int fd = CreateStoreFile(path, true);
+    char path[] = STORE_DIR "/.erofs_store_probe_XXXXXX";
+    int fd = CreateProbeFile(path);
     if (fd < 0) {
         return OVERLAY_ERROR;
     }
@@ -698,28 +364,71 @@ static int ProbeStoreReadWrite(void)
     return result;
 }
 
-static int PrepareMountedStore(void)
+static int PrepareStoreDirectory(const char *path)
+{
+    if (EnsureDir(path, OVERLAY_DIRECTORY_MODE) != OVERLAY_OK) {
+        return OVERLAY_ERROR;
+    }
+    struct stat st;
+    if (lstat(path, &st) != 0) {
+        return OVERLAY_ERROR;
+    }
+    if (st.st_uid != OVERLAY_ROOT_UID || (st.st_mode & GROUP_OTHER_WRITE_MASK) != 0) {
+        errno = EACCES;
+        return OVERLAY_ERROR;
+    }
+    return TagOverlayPath(path);
+}
+
+static int ReadDataFeatures(uint32_t *features)
+{
+    int fd = open(DATA_MNT, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    if (fd < 0) {
+        return OVERLAY_ERROR;
+    }
+    int result = ioctl(fd, F2FS_GET_FEATURES, features);
+    int savedErrno = errno;
+    (void)close(fd);
+    errno = savedErrno;
+    return result;
+}
+
+static int CheckDataFilesystem(void)
 {
     struct statfs fs;
-    if (statfs(STORE_MNT, &fs) != 0) {
-        SetError("store-statfs", errno);
-        SetRunState("failed:verify");
+    if (statfs(DATA_MNT, &fs) != 0) {
+        SetError("data-statfs", errno);
         return OVERLAY_ERROR;
     }
-    if (fs.f_type != EXT4_SUPER_MAGIC || (fs.f_flags & MS_RDONLY)) {
-        SetError("store-filesystem", EROFS);
-        SetRunState("failed:verify");
+    if ((uint32_t)fs.f_type != F2FS_SUPER_MAGIC || (fs.f_flags & MS_RDONLY) != 0) {
+        SetError("data-filesystem", EOPNOTSUPP);
         return OVERLAY_ERROR;
     }
-    /* Do not recurse over the store: future upper trees retain source labels. */
-    if (TagOverlayPath(STORE_MNT) != OVERLAY_OK) {
-        SetError("store-root-label", errno);
-        SetRunState("failed:label");
+    uint32_t features = 0;
+    if (ReadDataFeatures(&features) != OVERLAY_OK) {
+        SetError("data-features", errno);
+        return OVERLAY_ERROR;
+    }
+    if ((features & F2FS_CASEFOLD_FEATURE) != 0) {
+        SetError("data-casefold", EOPNOTSUPP);
+        return OVERLAY_ERROR;
+    }
+    return OVERLAY_OK;
+}
+
+static int PrepareStore(void)
+{
+    if (CheckStoreMounts() != OVERLAY_OK) {
+        SetError("store-mount-conflict", errno);
+        return OVERLAY_ERROR;
+    }
+    if (PrepareStoreDirectory(OVERLAY_DIR) != OVERLAY_OK ||
+        PrepareStoreDirectory(STORE_DIR) != OVERLAY_OK) {
+        SetError("store-directory", errno);
         return OVERLAY_ERROR;
     }
     if (ProbeStoreReadWrite() != OVERLAY_OK) {
         SetError("store-read-write", errno);
-        SetRunState("failed:rw");
         return OVERLAY_ERROR;
     }
     return OVERLAY_OK;
@@ -784,8 +493,9 @@ static void SetOverlayError(const char *stage, const OverlayTarget *target, int 
 
 static int OverlayPaths(const OverlayTarget *target, char *upper, char *work)
 {
-    int a = snprintf(upper, MAX_PATH_LEN, STORE_MNT "/%s/upper", target->name);
-    int b = snprintf(work, MAX_PATH_LEN, STORE_MNT "/%s/work", target->name);
+    int a = snprintf(upper, MAX_PATH_LEN, STORE_DIR "/%s/upper", target->name);
+    /* Older work directories can contain whiteouts with the store label. */
+    int b = snprintf(work, MAX_PATH_LEN, STORE_DIR "/%s/workdir", target->name);
     if (a < 0 || a >= MAX_PATH_LEN || b < 0 || b >= MAX_PATH_LEN) {
         errno = ENAMETOOLONG;
         return OVERLAY_ERROR;
@@ -900,14 +610,21 @@ static int CaptureLower(const OverlayTarget *target, LowerIdentity *lower)
 
 static int PrepareUpper(const OverlayTarget *target, const LowerIdentity *lower)
 {
+    char directory[MAX_PATH_LEN];
     char upper[MAX_PATH_LEN], work[MAX_PATH_LEN];
-    if (OverlayPaths(target, upper, work) != OVERLAY_OK ||
-        EnsureDir(upper, OVERLAY_DIRECTORY_MODE) != OVERLAY_OK ||
-        EnsureDir(work, OVERLAY_DIRECTORY_MODE) != OVERLAY_OK || TagOverlayPath(work) != OVERLAY_OK) {
+    int length = snprintf(directory, sizeof(directory), STORE_DIR "/%s", target->name);
+    if (length < 0 || (size_t)length >= sizeof(directory)) {
+        errno = ENAMETOOLONG;
+        return OVERLAY_ERROR;
+    }
+    if (PrepareStoreDirectory(directory) != OVERLAY_OK ||
+        OverlayPaths(target, upper, work) != OVERLAY_OK ||
+        PrepareStoreDirectory(work) != OVERLAY_OK ||
+        EnsureDir(upper, OVERLAY_DIRECTORY_MODE) != OVERLAY_OK) {
         return OVERLAY_ERROR;
     }
     struct stat st, store;
-    if (lstat(upper, &st) != 0 || stat(STORE_MNT, &store) != 0) {
+    if (lstat(upper, &st) != 0 || stat(STORE_DIR, &store) != 0) {
         return OVERLAY_ERROR;
     }
     if (st.st_dev != store.st_dev) {
@@ -1199,7 +916,8 @@ static int RollbackOverlays(OverlayMount *items)
 {
     int result = OVERLAY_ERROR;
     for (size_t n = OVERLAY_COUNT; n > 0; n--) {
-        OverlayMount *item = &items[n - 1];        bool busy = false;
+        OverlayMount *item = &items[n - 1];
+        bool busy = false;
         for (size_t j = item->subCount; j > 0; j--) {
             SubMount *sub = &item->subs[j - 1];
             if (sub->replayed && umount2(sub->point, 0) != 0) {
@@ -1358,28 +1076,6 @@ static int FinishWithOverlays(void)
     return OVERLAY_OK;
 }
 
-static int MountStore(LoopCtx *ctx)
-{
-    if (EnsureDir(STORE_MNT, OVERLAY_DIRECTORY_MODE) != OVERLAY_OK) {
-        SetError("mkdir-store", errno);
-        SetRunState("failed:mkdir");
-        return OVERLAY_ERROR;
-    }
-    /* Keep per-inode xattrs available for future upper trees. */
-    if (ProbeLoopDevice(ctx->dev) != OVERLAY_OK) {
-        SetError("probe-loop", errno);
-        SetRunState("failed:probe");
-        return OVERLAY_ERROR;
-    }
-    if (mount(ctx->dev, STORE_MNT, "ext4", MS_NOATIME | MS_NODEV, NULL) != 0) {
-        SetError("mount-ext4", errno);
-        SetRunState("failed:mount");
-        return OVERLAY_ERROR;
-    }
-    ctx->mounted = true;
-    return PrepareMountedStore();
-}
-
 static bool RequestEnabled(void)
 {
     char buf[REQUEST_VALUE_SIZE] = {0};
@@ -1398,33 +1094,6 @@ static bool RequestEnabled(void)
     return false;
 }
 
-static int PrepareNewStore(void)
-{
-    LoopCtx ctx;
-    (void)memset(&ctx, 0, sizeof(ctx));
-    ctx.devFd = OVERLAY_INVALID_FD;
-    if (PrepareImage() != OVERLAY_OK) {
-        SetRunState("failed:store");
-        return OVERLAY_ERROR;
-    }
-    if (SetupLoop(&ctx) != OVERLAY_OK) {
-        SetRunState("failed:loop");
-        return OVERLAY_ERROR;
-    }
-    if (MountStore(&ctx) != OVERLAY_OK) {
-        if (ReleaseLoop(&ctx) != OVERLAY_OK) {
-            SetRunState("failed:rollback");
-            return OVERLAY_CLEANUP_INCOMPLETE;
-        }
-        return OVERLAY_ERROR;
-    }
-    /* The mount retains the loop opener; no AUTOCLEAR is configured here. */
-    (void)close(ctx.devFd);
-    ctx.devFd = OVERLAY_INVALID_FD;
-    PLUGIN_LOGI("store mounted on %s", STORE_MNT);
-    return OVERLAY_OK;
-}
-
 int ErofsOverlayBoot(void)
 {
     g_lastErrno = 0;
@@ -1437,31 +1106,13 @@ int ErofsOverlayBoot(void)
         PLUGIN_LOGI("overlay store disabled");
         return OVERLAY_OK;
     }
-    if (access("/data", F_OK) != 0) {
-        SetError("no-data", ENOENT);
+    if (CheckDataFilesystem() != OVERLAY_OK) {
         SetRunState("failed:data");
         return OVERLAY_ERROR;
     }
-    char source[MAX_PATH_LEN];
-    int mounted = FindStoreMount(source, sizeof(source));
-    if (mounted == STORE_MOUNT_ERROR ||
-        (mounted == STORE_MOUNT_PRESENT && ValidateStoreSource(source) != OVERLAY_OK)) {
-        SetError("existing-store", errno);
-        SetRunState("failed:verify");
+    if (PrepareStore() != OVERLAY_OK) {
+        SetRunState("failed:store");
         return OVERLAY_ERROR;
-    }
-    if (mounted == STORE_MOUNT_PRESENT) {
-        if (PrepareMountedStore() != OVERLAY_OK) {
-            return OVERLAY_ERROR;
-        }
-        PLUGIN_LOGI("store already mounted on %s", STORE_MNT);
-        return FinishWithOverlays();
-    }
-    int result = PrepareNewStore();
-    if (result != OVERLAY_OK) {
-        return result;
     }
     return FinishWithOverlays();
 }
-
-
