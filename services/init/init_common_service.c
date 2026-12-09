@@ -50,6 +50,7 @@
 #include "init_group_manager.h"
 #ifndef OHOS_LITE
 #include "init_hisysevent.h"
+#include "init_modulemgr.h"
 #endif
 
 #if defined(ENABLE_HOOK_MGR)
@@ -1121,6 +1122,44 @@ static void ExecuteServiceRestart(Service *service, ServiceArgs *onDemandArgs)
     service->attribute &= (~SERVICE_ATTR_NEED_RESTART);
 }
 
+static void ExecCriticalServicePanic(const Service *service)
+{
+    char panicReason[MAX_CMD_CONTENT_LEN + 1] = {0};
+    int rc = snprintf_s(panicReason, sizeof(panicReason), sizeof(panicReason) - 1,
+        "%s exits %d times", service->name, service->crashCnt);
+    if (rc <= 0) {
+        INIT_LOGE("format panic reason failed for %s, rc %d", service->name, rc);
+        ExecReboot("panic");
+        return;
+    }
+#ifndef OHOS_LITE
+#ifndef STARTUP_INIT_TEST
+    (void)ModuleMgrScan("init/reboot");
+#endif
+    const char *panicArgs[] = {panicReason};
+    InitGroupNode *node = GetGroupNode(NODE_TYPE_CMDS, "panic");
+    if (node == NULL || node->data.cmd == NULL) {
+        // Panic cmd executor is not registered, fall back to ExecReboot
+        INIT_LOGE("panic cmd executor not registered for %s, reason: %s, fallback to ExecReboot",
+            service->name, panicReason);
+        ExecReboot("panic");
+        return;
+    }
+    // Panic cmd executor is registered. A zero return does not guarantee a
+    // reboot: DoRebootPanic returns 0 in rescue mode without rebooting.
+    // PluginExecCmd returns only the LAST executor's result, so the "panic"
+    // command must stay single-executor to keep this failure check valid.
+    int execRet = PluginExecCmd("panic", (int)ARRAY_LENGTH(panicArgs), panicArgs);
+    if (execRet != 0) {
+        INIT_LOGE("panic cmd exec failed for %s, ret %d, reason: %s, fallback to ExecReboot",
+            service->name, execRet, panicReason);
+        ExecReboot("panic");
+    }
+#else
+    ExecReboot("panic");
+#endif
+}
+
 static void HandleServiceExit(Service *service, int oldPid, ServiceArgs *onDemandArgs)
 {
     if (service->attribute & SERVICE_ATTR_INVALID) {
@@ -1159,7 +1198,7 @@ static void HandleServiceExit(Service *service, int oldPid, ServiceArgs *onDeman
             service->pid = oldPid;
             ServiceReapHookExecute(service);
             service->pid = -1;
-            ExecReboot("panic");
+            ExecCriticalServicePanic(service);
         }
     } else if (!(service->attribute & SERVICE_ATTR_NEED_RESTART)) {
         if (!CalculateCrashTime(service, service->crashTime, service->crashCount)) {

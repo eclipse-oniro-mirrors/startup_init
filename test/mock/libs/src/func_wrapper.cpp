@@ -12,6 +12,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
+/*
+ * Weak --wrap proxies. Each __wrap_* falls back to __real_* when no test hook
+ * is installed. __real_* only exists when the target links with the matching
+ * -Wl,--wrap flag; targets that link this file without a full wrap set rely
+ * on --gc-sections to drop the unused proxies, so any consumer must either
+ * keep --gc-sections enabled or pass the whole wrap set.
+ */
+#include <sys/stat.h>
 #include <sys/ioctl.h>
 #include "func_wrapper.h"
 #include "securec.h"
@@ -76,7 +85,8 @@ void UpdateMkdirFunc(MkdirFunc func)
     g_mkdir = func;
 }
 
-int __wrap_mkdir(const char *path, mode_t mode)
+int WrapMkdir(const char *path, mode_t mode) __asm__("__wrap_mkdir");
+int WrapMkdir(const char *path, mode_t mode)
 {
     if (g_mkdir) {
         return g_mkdir(path, mode);
@@ -251,7 +261,8 @@ void UpdateMinorFunc(MinorFunc func)
     g_minor = func;
 }
 
-int __wrap_minor(dev_t dev)
+int WrapMinor(dev_t dev) __asm__("__wrap_minor");
+int WrapMinor(dev_t dev)
 {
     if (g_minor) {
         return g_minor(dev);
@@ -464,7 +475,8 @@ void UpdateSetuidFunc(SetuidFunc func)
     g_setuid = func;
 }
 
-int __wrap_setuid(uid_t uid)
+int WrapSetuid(uid_t uid) __asm__("__wrap_setuid");
+int WrapSetuid(uid_t uid)
 {
     if (g_setuid) {
         return g_setuid(uid);
@@ -480,7 +492,8 @@ void UpdateGetuidFunc(GetuidFunc func)
     g_getuid = func;
 }
 
-uid_t __wrap_getuid(void)
+uid_t WrapGetuid(void) __asm__("__wrap_getuid");
+uid_t WrapGetuid(void)
 {
     if (g_getuid) {
         return g_getuid();
@@ -584,6 +597,104 @@ int __wrap_poll(struct pollfd *fds, unsigned long nfds, int timeout)
         return __real_poll(fds, nfds, timeout);
     }
 }
+
+/*
+ * Transparent linker --wrap proxies for the init unittest mock layer.
+ * These weak definitions resolve duplicate-symbol link errors when a target
+ * already provides a strong __wrap_<fn> stub (e.g. mkdir_test_wrapper.c or
+ * remount_stub.cpp): the strong definition wins and the weak one is dropped.
+ * For targets without a matching -Wl,--wrap= flag, unreferenced proxies are
+ * garbage-collected by the linker and the __real_<fn> forward keeps working.
+ */
+__attribute__((weak)) int WrapLstat(const char *pathname,
+    struct stat *buf) __asm__("__wrap_lstat");
+__attribute__((weak)) int WrapLstat(const char *pathname,
+    struct stat *buf)
+{
+    return RealLstat(pathname, buf);
+}
+
+__attribute__((weak)) int WrapFchmodat(int dirfd,
+    const char *pathname, mode_t mode, int flags)
+    __asm__("__wrap_fchmodat");
+__attribute__((weak)) int WrapFchmodat(int dirfd,
+    const char *pathname, mode_t mode, int flags)
+{
+    return RealFchmodat(dirfd, pathname, mode, flags);
+}
+
+__attribute__((weak)) int WrapLchown(const char *pathname,
+    uid_t owner, gid_t group) __asm__("__wrap_lchown");
+__attribute__((weak)) int WrapLchown(const char *pathname,
+    uid_t owner, gid_t group)
+{
+    return RealLchown(pathname, owner, group);
+}
+
+__attribute__((weak)) int WrapChown(const char *pathname,
+    uid_t owner, gid_t group) __asm__("__wrap_chown");
+__attribute__((weak)) int WrapChown(const char *pathname,
+    uid_t owner, gid_t group)
+{
+    return RealChown(pathname, owner, group);
+}
+
+__attribute__((weak)) struct passwd *WrapGetpwnam(const char *name)
+    __asm__("__wrap_getpwnam");
+__attribute__((weak)) struct passwd *WrapGetpwnam(const char *name)
+{
+    return RealGetpwnam(name);
+}
+
+__attribute__((weak)) struct group *WrapGetgrent(void)
+    __asm__("__wrap_getgrent");
+__attribute__((weak)) struct group *WrapGetgrent(void)
+{
+    return RealGetgrent();
+}
+
+__attribute__((weak)) int WrapFstatat(int dirfd,
+    const char *pathname, struct stat *buf, int flags)
+    __asm__("__wrap_fstatat");
+__attribute__((weak)) int WrapFstatat(int dirfd,
+    const char *pathname, struct stat *buf, int flags)
+{
+    return RealFstatat(dirfd, pathname, buf, flags);
+}
+
+__attribute__((weak)) void WrapPluginExecCmdByName(const char *name,
+    const char *cmdContent) __asm__("__wrap_PluginExecCmdByName");
+__attribute__((weak)) void WrapPluginExecCmdByName(const char *name,
+    const char *cmdContent)
+{
+    RealPluginExecCmdByName(name, cmdContent);
+}
+
+__attribute__((weak)) int WrapSetFileCryptPolicy(const char *dir)
+    __asm__("__wrap_SetFileCryptPolicy");
+__attribute__((weak)) int WrapSetFileCryptPolicy(const char *dir)
+{
+    return RealSetFileCryptPolicy(dir);
+}
+
+#ifdef __arm__
+__attribute__((weak)) int WrapLstatTime64(const char *pathname,
+    struct stat *buf) __asm__("__wrap___lstat_time64");
+__attribute__((weak)) int WrapLstatTime64(const char *pathname,
+    struct stat *buf)
+{
+    return RealLstatTime64(pathname, buf);
+}
+
+__attribute__((weak)) int WrapFstatatTime64(int dirfd,
+    const char *pathname, struct stat *buf, int flags)
+    __asm__("__wrap___fstatat_time64");
+__attribute__((weak)) int WrapFstatatTime64(int dirfd,
+    const char *pathname, struct stat *buf, int flags)
+{
+    return RealFstatatTime64(dirfd, pathname, buf, flags);
+}
+#endif
 
 #ifdef __cplusplus
 #if __cplusplus

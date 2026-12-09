@@ -69,6 +69,10 @@ ohos_unittest("init_unittest") {
       "-Wl,--wrap=opendir",
       "-Wl,--wrap=mkdir",
       "-Wl,--wrap=stat",
+      # lstat..SetFileCryptPolicy (and arm __*_time64 below) resolve
+      # duplicate-symbol link errors with the strong stubs in
+      # init/mkdir_test_wrapper.c and remount/remount_stub.cpp:
+      # func_wrapper.cpp provides weak passthrough proxies only.
       "-Wl,--wrap=lstat",
       "-Wl,--wrap=fchmodat",
       "-Wl,--wrap=lchown",
@@ -79,6 +83,7 @@ ohos_unittest("init_unittest") {
       "-Wl,--wrap=fstatat",
       "-Wl,--wrap=PluginExecCmdByName",
       "-Wl,--wrap=SetFileCryptPolicy",
+      "-Wl,--wrap=snprintf_s",
   ]
   if (target_cpu == "arm") {
     ldflags += [
@@ -568,7 +573,18 @@ ohos_unittest("init_remount_innerkits_unittest") {
     "-Wl,--wrap=mount",
     "-Wl,--wrap=close",
     "-Wl,--wrap=stat",
+    # lstat..SetFileCryptPolicy resolve duplicate-symbol link errors with
+    # the strong stubs in remount/remount_stub.cpp; func_wrapper.cpp
+    # provides weak passthrough proxies for targets without strong stubs.
     "-Wl,--wrap=lstat",
+    "-Wl,--wrap=fchmodat",
+    "-Wl,--wrap=lchown",
+    "-Wl,--wrap=chown",
+    "-Wl,--wrap=getpwnam",
+    "-Wl,--wrap=getgrent",
+    "-Wl,--wrap=fstatat",
+    "-Wl,--wrap=PluginExecCmdByName",
+    "-Wl,--wrap=SetFileCryptPolicy",
     "-Wl,--wrap=pread",
     "-Wl,--wrap=pwrite",
     "-Wl,--wrap=unlink",
@@ -614,6 +630,13 @@ ohos_unittest("init_remount_innerkits_unittest") {
     "-Wl,--wrap=getmntent",
     "-Wl,--wrap=endmntent",
   ]
+
+  if (target_cpu == "arm") {
+    ldflags += [
+      "-Wl,--wrap=__lstat_time64",
+      "-Wl,--wrap=__fstatat_time64",
+    ]
+  }
 
   sources = [
     "//base/startup/init/interfaces/innerkits/fs_manager/erofs_overlay/dm_merge_overlay.c",
