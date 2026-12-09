@@ -30,7 +30,7 @@
 | 子维度 | 内容 |
 |---|---|
 | 权限与授权 | 写参数受DAC（`services/etc/param/ohos.para.dac`）与SELinux标签双重校验；三方应用默认仅get/watch；服务控制类前缀（ohos.servicectrl.等）限system用户组 |
-| 错误码 | `interfaces/innerkits/include/syspara/sysparam_errno.h`：EC_SUCCESS 0、EC_FAILURE -1、EC_INVALID -9（参数非法）、EC_SYSTEM_ERR -10（含Wait超时）；对外d.ts错误码 SYSPARAM_NOT_FOUND -14700101、SYSPARAM_INVALID_VALUE -14700102、SYSPARAM_PERMISSION_DENIED -14700103、SYSPARAM_SYSTEM_ERROR -14700104、SYSPARAM_WAIT_TIMEOUT -14700105；内部码另见 `interfaces/innerkits/include/param/init_param.h` 的 PARAM_CODE 枚举（100起） |
+| 错误码 | `interfaces/innerkits/include/syspara/sysparam_errno.h`：EC_SUCCESS 0、EC_FAILURE -1、EC_INVALID -9（参数非法）、EC_SYSTEM_ERR -10（含Wait超时）；对外d.ts错误码 SYSPARAM_NOT_FOUND -14700101、SYSPARAM_INVALID_VALUE -14700102、SYSPARAM_PERMISSION_DENIED -14700103、SYSPARAM_SYSTEM_ERROR -14700104、SYSPARAM_WAIT_TIMEOUT -14700105；env-config 新码族（2026-12-09 核实新增）：SYSPARAM_ENV_CONFIG_FULL -14700106（Appenv 配置条目达 256 上限）、SYSPARAM_INVALID_USERID -14700109（Appenv 调用方 userid 非法）、SYSPARAM_USERID_OUT_OF_RANGE -14700110（显式 userid 超出 [100,999]）；内部码另见 `interfaces/innerkits/include/param/init_param.h` 的 PARAM_CODE 枚举（100起） |
 | 线程与并发 | Get族只读共享内存，线程安全；Set走socket可多线程并发；返回字符串的getter使用静态缓冲，跨线程并发读同一getter不安全 |
 | 容量与配额 | 参数名/值各96字节；const参数值4096字节；默认等待超时 DEFAULT_PARAM_WAIT_TIMEOUT 30s、默认设置超时 DEFAULT_PARAM_SET_TIMEOUT 15s（宏在 `interfaces/innerkits/include/param/init_param.h`） |
 | 稳定性等级 | 符号清单冻结：Get/Set/Wait/Find等以 `interfaces/innerkits/libbegetutil.versionscript` 与 `interfaces/innerkits/libsystemparam.versionscript` 为界，签名与错误码变更需兼容性评审 |
@@ -237,7 +237,7 @@
 |---|---|
 | 接口定义 | `interfaces/innerkits/include/syspara/parameter.h` |
 | 实现入口 | `device_info/device_info.cpp`（AclGet*路由）、`device_info/device_info_kits.cpp`（SA客户端） |
-| IPC接口码/协议 | `interfaces/innerkits/IDeviceInfo.idl`（GetUdid/GetSerialID/GetDiskSN/GetCpuId等12方法；proxy/stub生成物由 `interfaces/innerkits/BUILD.gn` 的 deviceinfo_proxy/deviceinfo_stub 源集承接） |
+| IPC接口码/协议 | `interfaces/innerkits/IDeviceInfo.idl`（GetUdid（带 TF_IMAGE customMsgOption）/GetSerialID/GetDiskSN/GetCpuId等12方法；env-config 三件套 SetEnvConfig(key, value, userId)/GetEnvConfig(key, value, userId)/RemoveEnvConfig(key, userId)（2026-12-09 核实新增，按 userId 维护 Appenv 配置）；proxy/stub生成物由 `interfaces/innerkits/BUILD.gn` 的 deviceinfo_proxy/deviceinfo_stub 源集承接） |
 | 测试参考 | `test/unittest/deviceinfo`；fuzz：`test/fuzztest/aclgetdevudid_fuzzer`、`aclgetserial_fuzzer`、`aclgetdisksn_fuzzer` |
 
 ## 服务控制（service_control）
@@ -341,7 +341,7 @@
 | 子维度 | 内容 |
 |---|---|
 | 头文件与目标库 | `interfaces/innerkits/include/syspara/parameter.h`（WatchParameter族）、`interfaces/innerkits/include/param/init_param.h`（SystemWatchParameter）；libbeget_proxy |
-| 关键方法 | `WatchParameter(keyPrefix, callback, context)` 按前缀订阅参数值变化；`RemoveParameterWatcher(keyPrefix, callback, context)` 取消订阅；`SystemWatchParameter(keyPrefix, change, context)` 同义（内部服务侧入口，`services/param/watcher/agent/watcher_manager_kits.cpp` 实现）；回调签名 ParameterChgPtr/ParameterChangePtr(key, value, context) |
+| 关键方法 | `WatchParameter(keyPrefix, callback, context)` 按前缀订阅参数值变化；`RemoveParameterWatcher(keyPrefix, callback, context)` 取消订阅；`SystemWatchParameter(keyPrefix, change, context)` 同义（内部服务侧入口，`services/param/watcher/agent/watcher_manager_kits.cpp` 实现）；InImage 变体（2026-12-09 核实新增）：`SystemWatchParameterInImage(keyPrefix, callback, context)`（ParameterChangePtr 签名，`interfaces/innerkits/include/param/init_param.h`）与 `WatchParameterInImage(keyPrefix, callback, context)`（ParameterChgPtr 签名，`interfaces/innerkits/include/syspara/parameter.h`），用于镜像阶段的早期参数监听；回调签名 ParameterChgPtr/ParameterChangePtr(key, value, context) |
 | 数据类型 | keyPrefix非全名时为前缀匹配（"A.B."匹配所有A.B.*参数） |
 | 获取方式 | 直接调用；内部WatcherManagerKits单例管理SA连接与死亡重连 |
 
@@ -999,7 +999,7 @@
 | 子维度 | 内容 |
 |---|---|
 | 头文件与目标库 | `interfaces/kits/syscap/include/deviceinfo.h` 及同目录 syscap 头文件（构建目标与 innerapi_tags 声明见 `interfaces/kits/syscap/BUILD.gn`） |
-| 关键方法 | 设备信息：`OH_GetDeviceType`、`OH_GetManufacture`、`OH_GetBrand`、`OH_GetMarketName`、`OH_GetProductSeries`、`OH_GetProductModel`、`OH_GetProductModelAlias`（@since 14）、`OH_GetSoftwareModel`、`OH_GetHardwareModel`、`OH_GetBootloaderVersion`、`OH_GetAbiList`、`OH_GetSecurityPatchTag`、`OH_GetDisplayVersion`、`OH_GetIncrementalVersion`、`OH_GetOsReleaseType`、`OH_GetOSFullName`、`OH_GetSdkApiVersion`、`OH_GetSdkMinorApiVersion`（@since 19）、`OH_GetSdkPatchApiVersion`（@since 19）、`OH_GetFirstApiVersion`、`OH_GetVersionId`、`OH_GetBuildType`、`OH_GetBuildUser`、`OH_GetBuildHost`、`OH_GetBuildTime`、`OH_GetBuildRootHash`、`OH_GetDistributionOS*`（4个）、`OH_GetDiskSN(diskSn)`（@since 26.2.0）、`OH_GetOdid`（@since 26.2.0，线程安全）；syscap：`canIUse(cap)`、`OH_IsApiVersionGreaterOrEqual(major, minor, patch)`（@since 19） |
+| 关键方法 | 设备信息：`OH_GetDeviceType`、`OH_GetManufacture`、`OH_GetBrand`、`OH_GetMarketName`、`OH_GetProductSeries`、`OH_GetProductModel`、`OH_GetProductModelAlias`（@since 14）、`OH_GetSoftwareModel`、`OH_GetHardwareModel`、`OH_GetBootloaderVersion`、`OH_GetAbiList`、`OH_GetSecurityPatchTag`、`OH_GetDisplayVersion`、`OH_GetIncrementalVersion`、`OH_GetOsReleaseType`、`OH_GetOSFullName`、`OH_GetSdkApiVersion`、`OH_GetSdkMinorApiVersion`（@since 19）、`OH_GetSdkPatchApiVersion`（@since 19）、`OH_GetFirstApiVersion`、`OH_GetVersionId`、`OH_GetBuildType`、`OH_GetBuildUser`、`OH_GetBuildHost`、`OH_GetBuildTime`、`OH_GetBuildRootHash`、`OH_GetDistributionOS*`（4个）、`OH_GetDiskSN(diskSn)`（@since 26.1.0）、`OH_GetOdid`（@since 26.1.0，线程安全）；syscap：`canIUse(cap)`、`OH_IsApiVersionGreaterOrEqual(major, minor, patch)`（@since 19）；板级信息（2026-12-09 核实新增）：`OH_BoardInfo_GetCpuId(void)`（@since 26.1.0）、`OH_BoardInfo_GetBoardSn(boardSn)`（@since 26.1.0，需 ohos.permission.ACCESS_BOARD_INFO），头文件 `interfaces/kits/syscap/include/boardinfo.h`，导出约束为该目录符号清单文件（version_script 指向见 `interfaces/kits/syscap/BUILD.gn`） |
 | 数据类型 | 全部C函数；syscap SystemCapability.Startup.SystemInfo |
 | 获取方式 | 直接调用（链接 `interfaces/kits/syscap` 构建的应用C API动态库） |
 

@@ -11,7 +11,7 @@
 |---|---|---|---|---|
 | Inner API（C innerkits，A1） | `interfaces/innerkits/include`、`interfaces/innerkits` 各实现子目录（libbegetutil / libsystemparam / libbeget_proxy / libcontrolfd / libfsmanager_static / seccomp 等） | 系统服务、框架子系统、芯片SDK | 符号清单冻结（versionscript 管控） | 见"各API面明细"第1节 |
 | SA IPC接口（A2） | `interfaces/innerkits/IDeviceInfo.idl`、`services/param/watcher/IWatcherManager.idl`、`services/param/watcher/IWatcher.idl` | 跨进程参数监听方、设备信息查询方 | IDL两侧同步+SA ID跨仓登记 | 见"各API面明细"第2节 |
-| C API / CAPI（A4） | `interfaces/kits/syscap/include/deviceinfo.h`、`interfaces/kits/syscap/include/` 下 syscap 头文件 | 三方应用/系统应用（C API） | API评审冻结 | 见"各API面明细"第3节 |
+| C API / CAPI（A4） | `interfaces/kits/syscap/include/deviceinfo.h`、`interfaces/kits/syscap/include/` 下 syscap 头文件、`interfaces/kits/syscap/include/boardinfo.h`（板级信息，2026-12-09 核实新增） | 三方应用/系统应用（C API） | API评审冻结 | 见"各API面明细"第3节 |
 | NAPI / ArkTS / CJ / Taihe（A5） | `interfaces/kits/jskits`、`interfaces/kits/cj`、`interfaces/kits/syscap_ts`、`interfaces/taihe` | 应用（ArkTS/Cangjie）、工具链 | API评审冻结（d.ts在跨仓） | 见"各API面明细"第4节 |
 | CLI / 工具（A7） | `services/begetctl`、`tools/ohos-deviceInfo` | 开发者/调试 | 命令语义稳定 | 见"各API面明细"第5节 |
 | 配置声明格式（A8） | `services/etc`、`services/etc/param`、`services/sandbox`、`ueventd/etc`、sa_profile JSON | 配置编写者/各产品/驱动 | 向后兼容约束 | 见"各API面明细"第6节 |
