@@ -66,7 +66,9 @@ HWTEST_F(ServiceFileUnitTest, TestServiceFile, TestSize.Level1)
     EXPECT_EQ(ret, 0);
     char *wrongName = (char *)malloc(PATH_MAX);
     ASSERT_NE(wrongName, nullptr);
-    EXPECT_EQ(memset_s(wrongName, PATH_MAX, 1, PATH_MAX), 0);
+    ret = memset_s(wrongName, PATH_MAX, 1, PATH_MAX - 1);
+    wrongName[PATH_MAX - 1] = '\0';
+    EXPECT_EQ(ret, 0);
     ret = GetControlFile(wrongName);
     EXPECT_NE(ret, 0);
     GetControlFile("notExist");

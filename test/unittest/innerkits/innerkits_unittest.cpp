@@ -291,7 +291,9 @@ HWTEST_F(InnerkitsUnitTest, Init_InnerkitsTest_TestSysCap001, TestSize.Level1)
     EXPECT_EQ(ret, true);
     char *wrongName = reinterpret_cast<char *>(malloc(SYSCAP_MAX_SIZE));
     ASSERT_NE(wrongName, nullptr);
-    EXPECT_EQ(memset_s(wrongName, SYSCAP_MAX_SIZE, 1, SYSCAP_MAX_SIZE), 0);
+    int ret1 = memset_s(wrongName, SYSCAP_MAX_SIZE, 1, SYSCAP_MAX_SIZE - 1);
+    wrongName[SYSCAP_MAX_SIZE - 1] = '\0';
+    EXPECT_EQ(ret1, 0);
     HasSystemCapability(wrongName);
     free(wrongName);
 }
@@ -506,7 +508,9 @@ HWTEST_F(InnerkitsUnitTest, Init_InnerkitsTest_HoldFd002, TestSize.Level1)
     ServiceGetFd("testService", &fdCount);
     char *wrongName = (char *)malloc(MAX_FD_HOLDER_BUFFER + 1);
     ASSERT_NE(wrongName, nullptr);
-    EXPECT_EQ(memset_s(wrongName, MAX_FD_HOLDER_BUFFER + 1, 1, MAX_FD_HOLDER_BUFFER + 1), 0);
+    int ret = memset_s(wrongName, MAX_FD_HOLDER_BUFFER + 1, 1, MAX_FD_HOLDER_BUFFER);
+    wrongName[MAX_FD_HOLDER_BUFFER] = '\0';
+    EXPECT_EQ(ret, 0);
     ServiceGetFd(wrongName, &fdCount);
     BuildSendData(wrongName, 1, "testService", 0, 1);
     BuildSendData(wrongName, 1, "testService", 0, 0);
