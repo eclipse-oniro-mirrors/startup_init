@@ -341,7 +341,7 @@
 | 子维度 | 内容 |
 |---|---|
 | 头文件与目标库 | `interfaces/innerkits/include/syspara/parameter.h`（WatchParameter族）、`interfaces/innerkits/include/param/init_param.h`（SystemWatchParameter）；libbeget_proxy |
-| 关键方法 | `WatchParameter(keyPrefix, callback, context)` 按前缀订阅参数值变化；`RemoveParameterWatcher(keyPrefix, callback, context)` 取消订阅；`SystemWatchParameter(keyPrefix, change, context)` 同义（内部服务侧入口，`services/param/watcher/agent/watcher_manager_kits.cpp` 实现）；InImage 变体（2026-12-09 核实新增）：`SystemWatchParameterInImage(keyPrefix, callback, context)`（ParameterChangePtr 签名，`interfaces/innerkits/include/param/init_param.h`）与 `WatchParameterInImage(keyPrefix, callback, context)`（ParameterChgPtr 签名，`interfaces/innerkits/include/syspara/parameter.h`），用于镜像阶段的早期参数监听；回调签名 ParameterChgPtr/ParameterChangePtr(key, value, context) |
+| 关键方法 | `WatchParameter(keyPrefix, callback, context)` 按前缀订阅参数值变化；`RemoveParameterWatcher(keyPrefix, callback, context)` 取消订阅；`SystemWatchParameter(keyPrefix, change, context)` 同义（内部服务侧入口，`services/param/watcher/agent/watcher_manager_kits.cpp` 实现）；InImage 变体（2026-12-09 核实新增）：`SystemWatchParameterInImage(keyPrefix, callback, context)`（ParameterChangePtr 签名，`interfaces/innerkits/include/param/init_param.h`）与 `WatchParameterInImage(keyPrefix, callback, context)`（ParameterChgPtr 签名，`interfaces/innerkits/include/syspara/parameter.h`），用于镜像（TF image）场景的参数监听，实现经 watcher 侧 AddWatcherInImage 以 MessageOption::TF_IMAGE 消息标记承载（上游 add-tf-image 特性）；回调签名 ParameterChgPtr/ParameterChangePtr(key, value, context) |
 | 数据类型 | keyPrefix非全名时为前缀匹配（"A.B."匹配所有A.B.*参数） |
 | 获取方式 | 直接调用；内部WatcherManagerKits单例管理SA连接与死亡重连 |
 
