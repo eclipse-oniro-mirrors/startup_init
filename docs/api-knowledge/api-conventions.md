@@ -7,7 +7,7 @@
 
 ## 命名与风格
 
-- 导出符号命名：C API沿用既有前缀家族——参数族 Get/Set/Wait/Watch + Parameter、服务控制族 Service*、循环族 LE_*、容器族 OH_HashMap*/OH_List*、钩子族 HookMgr*、模块族 ModuleMgr*、C API族 OH_*；新API必须归入对应家族，不得新造前缀。
+- 导出符号命名：C API沿用既有前缀家族——参数族 Get/Set/Wait/Watch + Parameter；服务控制族 ServiceControl*/ServiceSetReady/ServiceWaitForStatus*（6符号，`interfaces/innerkits/include/service_control.h`）；fd托管族 ServiceGetFd/ServiceSaveFd（`interfaces/innerkits/include/fd_holder.h`）；服务状态订阅 ServiceWatchForStatus（`interfaces/innerkits/include/service_watcher.h`，libbeget_proxy）；循环族 LE_*；容器族 OH_HashMap*/OH_List*；钩子族 HookMgr*；模块族 ModuleMgr*；C API族 OH_*。新API必须归入对应家族，不得新造前缀。JS 面（NAPI 模块）命名见各模块跨仓 d.ts（@ohos.deviceInfo / @ohos.systemParameterEnhance / @ohos.boardInfo 等）；服务控制无 JS API（sdk-js 无对应 d.ts，实测）。
 - 头文件放置：对外承诺的声明必须位于 `interfaces/innerkits/include`（含 param/syspara/token/fs_manager 子目录）、`interfaces/innerkits` 各实现子目录的独立头（如 `interfaces/innerkits/control_fd/control_fd.h`）或 `interfaces/kits`（应用面）；服务内部头不得迁入innerkits（依赖方向铁律见 [../knowledge/architecture.md](../knowledge/architecture.md)）。
 - 导出即登记：新增导出符号必须同时修改对应符号清单文件——libbegetutil→ `interfaces/innerkits/libbegetutil.versionscript`、libsystemparam→ `interfaces/innerkits/libsystemparam.versionscript`、libbeget_proxy→ `interfaces/innerkits/libbeget_proxy.versionscript`、C API→ kits/syscap 符号清单文件（由 `interfaces/kits/syscap/BUILD.gn` 指向）、插件stub→ `interfaces/innerkits/init_module_engine/stub/libinit.stub.json`。漏登=符号不可链（默认local:*）。
 
@@ -24,7 +24,7 @@
 - 参数写权限：新参数前缀必须配DAC行（`services/etc/param/ohos.para.dac`，格式属主:属组:权限[:int]）；三方应用默认仅get/watch——**放宽DAC=提权，属安全评审项**（AGENTS红线）。
 - 服务控制面：`startup.service.ctl` 与 `startup.device.ctl` 前缀权限行不得弱化（servicectrl/powerctrl组）。
 - C API/NAPI权限：需要应用权限的接口在头文件以permission注释声明（如 `interfaces/kits/syscap/include/deviceinfo.h` 的 ohos.permission.ACCESS_DISK_PHY_INFO），错误码201。
-- fd安全：fd_holder仅允许本服务fd（服务侧校验）；sandbox JSON的mount-bind字段变更影响隔离边界。
+- fd安全：fd_holder API（ServiceGetFd / ServiceSaveFd，导出符号见 `interfaces/innerkits/libbegetutil.versionscript`）仅允许托管本服务自己的 fd，服务侧校验调用方身份（跨服务托管被拒）；sandbox JSON 的 mount-bind 属配置契约（无 API 涉及），由"配置格式"条目与配置声明格式组（A8）承载，不在此展开。
 - 敏感信息：UDID/Serial/Token/diskSN类标识不得进普通日志（AGENTS/日志规范）；dump输出按dump_level声明收敛。涉及 API：GetDevUdid、GetSerial、AclGet* 族、OH_GetOdid、OH_GetDiskSN、OH_BoardInfo_GetBoardSn、ReadToken（非导出，产品侧）及 dump 类命令。
 
 ## 兼容性与版本

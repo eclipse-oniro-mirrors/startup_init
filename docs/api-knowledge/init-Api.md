@@ -105,7 +105,7 @@
 
 | 子维度 | 内容 |
 |---|---|
-| 头文件与目标库 | `interfaces/innerkits/include/syspara/parameters.h`（模板/异常安全风格，libbegetutil）；`interfaces/innerkits/include/syspara/param_wrapper.h`（返回码+出参风格——两者为并存的 C++ 接口风格而非新旧关系，param_wrapper.h 为 CJ FFI 所用，见 `interfaces/kits/cj/src_enhance/system_parameter_ffi.cpp`） |
+| 头文件与目标库 | `interfaces/innerkits/include/syspara/parameters.h`（模板/异常安全风格，libbegetutil）；`interfaces/innerkits/include/syspara/param_wrapper.h`（C++接口，返回码+出参风格） |
 | 关键方法 | `OHOS::system::GetParameter(key, def)` 返回std::string；`GetBoolParameter(key, def)`；模板接口 `GetIntParameter`、`GetUintParameter`（带min/max值域裁剪）；`SetParameter(key, value)` 返回bool；`GetDeviceType()`；param_wrapper.h 风格 `GetStringParameter(key, value, def)`、`GetIntParameter(key, def)`（语义同 syspara C API 组，不重复列举） |
 | 数据类型 | std::string接口；模板参数T限定整数类型 |
 | 获取方式 | 直接调用（无对象） |
@@ -142,7 +142,7 @@
 | 子维度 | 内容 |
 |---|---|
 | 接口定义 | `interfaces/innerkits/include/syspara/parameters.h` |
-| 实现入口 | `interfaces/innerkits/syspara/param_wrapper.cpp`、`interfaces/innerkits/syspara/parameter.c` |
+| 实现入口 | `interfaces/innerkits/syspara/param_wrapper.cpp`、`interfaces/innerkits/syspara/parameter.c`（param_wrapper.h 使用方示例：CJ FFI `interfaces/kits/cj/src_enhance/system_parameter_ffi.cpp`） |
 | IPC接口码/协议 | 无（转发C API） |
 | 测试参考 | `test/unittest/syspara/syspara_unittest.cpp` |
 
@@ -388,7 +388,7 @@
 | 子维度 | 内容 |
 |---|---|
 | 头文件与目标库 | `interfaces/innerkits/include/init_socket.h`、`interfaces/innerkits/include/init_file.h`、`interfaces/innerkits/include/fd_holder.h`（均libbegetutil） |
-| 关键方法 | `GetControlSocket(name)` 按服务名取pre-fork socket fd（环境变量OHOS_SOCKET_前缀）；`GetControlFile(name)` 取cfg下发fd（环境变量OHOS_FILE_前缀）；`ServiceSaveFd(serviceName, fds, fdCount)` 托管本服务fd给init（不关闭原fd）；`ServiceSaveFdWithPoll` 托管并要求init poll；`ServiceGetFd(serviceName, fdCount)` 取回fd数组（返回int*，调用方负责释放内存） |
+| 关键方法 | `GetControlSocket(name)` 按服务名取pre-fork socket fd（环境变量OHOS_SOCKET_前缀）；`GetControlFile(name)` 取cfg下发fd（环境变量OHOS_FILE_前缀）；`ServiceSaveFd(serviceName, fds, fdCount)` 托管本服务fd给init（不关闭原fd）；`ServiceSaveFdWithPoll`（头文件声明但未列入导出清单，非链接可达面，消费方不应依赖）；`ServiceGetFd(serviceName, fdCount)` 取回fd数组（返回int*，调用方负责释放内存） |
 | 数据类型 | OHOS_SOCKET_DIR "/dev/unix/socket"；OHOS_SOCKET_ENV_PREFIX "OHOS_SOCKET_"；OHOS_FILE_ENV_PREFIX "OHOS_FILE_"（宏在对应头文件） |
 | 获取方式 | 直接调用；fd经环境变量+SCM_RIGHTS传递 |
 
