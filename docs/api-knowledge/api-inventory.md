@@ -37,7 +37,7 @@
 | `interfaces/innerkits/include/loop_event.h` | libbegetutil | LE_* 单线程事件循环 | init同款事件循环框架复用 | 事件循环（loopevent） |
 | `interfaces/innerkits/include/hookmgr.h` | libbegetutil | HookMgr* | 分阶段钩子注册与执行 | 钩子管理器（hookmgr） |
 | `interfaces/innerkits/include/modulemgr.h` | libbegetutil | ModuleMgr* + MODULE_CONSTRUCTOR | 动态插件加载管理 | 模块管理器（modulemgr） |
-| `interfaces/innerkits/include/init_utils.h`、`interfaces/innerkits/include/init_hashmap.h`、`interfaces/innerkits/include/list.h` | libbegetutil | DecodeUid / OH_HashMap* / OH_List* | 通用工具与容器 | 基础工具（utils / hashmap / list） |
+| `interfaces/innerkits/include/init_utils.h`、`interfaces/innerkits/include/init_hashmap.h`、`interfaces/innerkits/include/list.h`、`interfaces/innerkits/include/beget_ext.h` | libbegetutil | DecodeUid / OH_HashMap* / OH_List* | 通用工具与容器 | 基础工具（utils / hashmap / list） |
 | `interfaces/innerkits/include/systemcapability.h` | libbegetutil | HasSystemCapability / CheckApiVersionGreaterOrEqual | syscap查询 | 系统能力查询（syscap） |
 | `interfaces/innerkits/init_module_engine/include/init_module_engine.h`（聚合头） | libinit_module_engine（native stub） | InitAddGlobalInitHook / AddCmdExecutor 族 | init插件接入启动阶段 | init 插件引擎（libinit_module_engine） |
 | `interfaces/innerkits/include/fs_manager/fs_manager.h`（主）、`interfaces/innerkits/fs_manager/libfs_dm/include/fs_dm.h` 等 | libfsmanager_static / libfs_dm / libfs_hvb / dm_verity / switch_root / erofs_overlay | MountAllWithFstabFile / FsDm* / FsHvb* | 挂载与虚拟块设备管理 | 文件系统管理（fs_manager） |
@@ -87,7 +87,7 @@ SA ID 常量 PARAM_WATCHER_DISTRIBUTED_SERVICE_ID / SYSPARAM_DEVICE_SERVICE_ID �
 | 系统参数 .para / .para.dac / .para.size | `services/etc/param/ohos.para`、`services/etc/param/ohos.para.dac` | 参数默认值、DAC、标签内存规格 | param服务（本仓） | 启动配置与参数声明格式（cfg / para / dac / sa_profile / sandbox / ueventd） |
 | 服务cfg（含uid/gid/caps/secon/start-mode/ondemand/bootevents字段） | `services/param/watcher/etc/param_watcher.cfg`、`device_info/etc/deviceinfoservice.cfg` | 单个SA进程的service声明 | init（本仓） | 启动配置与参数声明格式（cfg / para / dac / sa_profile / sandbox / ueventd） |
 | sa_profile JSON（systemability数组） | `services/param/watcher/sa_profile/param_watcher.json`、`device_info/etc/3902.json` | SA注册（ID/so路径/回收策略） | samgr+init | 启动配置与参数声明格式（cfg / para / dac / sa_profile / sandbox / ueventd） |
-| sandbox JSON（sandbox-root/mount-bind-paths/symbol-links） | `services/sandbox/system-sandbox.json`、`services/sandbox/chipset-sandbox.json` | 系统/芯片沙箱目录结构 | init沙箱（本仓） | 启动配置与参数声明格式（cfg / para / dac / sa_profile / sandbox / ueventd） |
+| sandbox JSON（sandbox-root/mount-bind-paths/symbol-links） | `services/sandbox/system-sandbox.json`、`services/sandbox/chipset-sandbox.json` 及各自64位变体（system-sandbox64.json、chipset-sandbox64.json）、`services/sandbox/appservice-sandbox.json` | 系统/芯片沙箱目录结构 | init沙箱（本仓） | 启动配置与参数声明格式（cfg / para / dac / sa_profile / sandbox / ueventd） |
 | ueventd.config（device/sysfs/firmware节） | `ueventd/etc/ueventd.config` | 设备节点权限与属主 | ueventd（本仓） | 启动配置与参数声明格式（cfg / para / dac / sa_profile / sandbox / ueventd） |
 | fstab（挂载表） | 由bootargs/fstab.required提供 | 必需分区挂载 | fs_manager（本仓） | 启动配置与参数声明格式（cfg / para / dac / sa_profile / sandbox / ueventd） |
 

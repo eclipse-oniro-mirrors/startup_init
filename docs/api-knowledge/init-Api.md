@@ -622,7 +622,7 @@
 
 | 子维度 | 内容 |
 |---|---|
-| 头文件与目标库 | `interfaces/innerkits/include/init_utils.h`、`interfaces/innerkits/include/init_hashmap.h`、`interfaces/innerkits/include/list.h`（libbegetutil；实现源集 services/utils） |
+| 头文件与目标库 | `interfaces/innerkits/include/init_utils.h`、`interfaces/innerkits/include/init_hashmap.h`、`interfaces/innerkits/include/list.h`、`interfaces/innerkits/include/beget_ext.h`（StartupLog 宏，导出符号；libbegetutil；实现源集 services/utils） |
 | 关键方法 | utils：`DecodeUid`/`DecodeGid`（用户名↔uid/gid，读 `services/etc/passwd`、`services/etc/group`）、`ReadFileToBuf`、`ReadFileData`、`SplitString`、`StringToInt`/`StringToUint`、`MakeDirRecursive`、`WaitForFile(source, maxSecond)`、`WriteAll`、`GetRealPath`、`OpenConsole`、`SetBootCompleted`/`IsBootCompleted`、`IterateNameValuePairs`；hashmap：`OH_HashMapCreate`/`OH_HashMapAdd`/`OH_HashMapFind`/`OH_HashMapGet`/`OH_HashMapRemove`/`OH_HashMapDestory`/`OH_HashMapIsEmpty`/`OH_HashMapTraverse`；list：`OH_ListInit`/`OH_ListAddTail`/`OH_ListAddWithOrder`/`OH_ListFind`/`OH_ListRemove`/`OH_ListRemoveAll`/`OH_ListTraversal`/`OH_ListGetCnt` |
 | 数据类型 | HashNode_/HashMapHandle/HashNodeCompare等回调族；ListNode嵌入式节点 |
 | 获取方式 | 直接调用（hashmap需Create句柄） |
@@ -1046,7 +1046,7 @@
 | 子维度 | 内容 |
 |---|---|
 | 头文件与目标库 | NAPI（`interfaces/kits/jskits/BUILD.gn`）：deviceinfo / systemparameterenhance / boardinfo 与已废弃的 systemparameter 四个so，安装于module目录；CJ FFI（`interfaces/kits/cj`，导出约束 `interfaces/kits/cj/libcj_startup_init_ffi.map` 的Ffi*符号）；Taihe（`interfaces/taihe`：boardInfo/deviceInfo/syscap/systemParameterEnhance四组idl+src）；syscap_ts（`interfaces/kits/syscap_ts`） |
-| 关键方法 | systemparameter（已废弃：跨仓 d.ts @ohos.systemparameter.d.ts 标注 deprecated since 9、useinstead @ohos.systemParameterEnhance、systemapi Hide this for inner system use；本仓仍构建 so 供存量兼容，新代码勿用）：get/set/wait/watch参数四原语；deviceinfo：设备信息getter族（JS侧serial/udid/odid/diskSN等，实现调AclGet*）；systemparameterenhance：增强参数接口（src_enhance）；boardinfo：板级信息（cpu/board/bios族，调AclGet*） |
+| 关键方法 | systemparameter（已废弃：跨仓 d.ts @ohos.systemparameter.d.ts 标注 deprecated since 9、useinstead @ohos.systemParameterEnhance、systemapi Hide this for inner system use；本仓仍构建 so 供存量兼容，新代码勿用）：get/set/wait/watch参数四原语；deviceinfo：设备信息getter族（JS侧serial/udid/odid/diskSN等，实现调AclGet*）；systemparameterenhance：增强参数接口（src_enhance；跨仓 d.ts 标注 @since 9 dynamic / 23 static、systemapi Hide this for inner system use）；boardinfo：板级信息（cpu/board/bios族，调AclGet*；JS 面跨仓 d.ts @since 26.0.1 dynamic） |
 | 数据类型 | napi_value桥接；ArkTS侧接口由跨仓d.ts定义（interface/sdk_c，登记归属） |
 | 获取方式 | 应用import对应@ohos模块 |
 
@@ -1186,7 +1186,7 @@
 
 | 子维度 | 内容 |
 |---|---|
-| 契约位置与解析方 | 启动cfg（JSON）：`services/etc/init.cfg` 等由init解析（结构jobs/services/import；加载序 /system/etc/init < /vendor/etc/init，分组配置 `services/etc/device.boot.group.cfg`）；参数para：`services/etc/param/ohos.para`、`services/etc/param/ohos_const/ohos.para`、`services/etc/param/ohos.startup.para`；DAC：`services/etc/param/ohos.para.dac`（格式"参数名前缀 属主:属组:权限[:int]"，如 `ohos.servicectrl.` = system:servicectrl:0775）；标签内存：`services/etc/param/ohos.para.size`；服务cfg：`services/param/watcher/etc/param_watcher.cfg`、`device_info/etc/deviceinfoservice.cfg`（字段name/path/critical/uid/gid/start-mode/saspawn/secon/bootevents等）；sa_profile：`services/param/watcher/sa_profile/param_watcher.json`、`device_info/etc/3902.json`（process/systemability数组：name/libpath/run-on-create/distributed/dump_level/recycle-strategy/stop-on-demand）；sandbox：`services/sandbox/system-sandbox.json`、`services/sandbox/chipset-sandbox.json`（sandbox-root/mount-bind-paths/symbol-links）；ueventd：`ueventd/etc/ueventd.config`（device/sysfs/firmware节：节点路径属主权限） |
+| 契约位置与解析方 | 启动cfg（JSON）：`services/etc/init.cfg` 等由init解析（结构jobs/services/import；加载序 /system/etc/init < /vendor/etc/init，分组配置 `services/etc/device.boot.group.cfg`）；参数para：`services/etc/param/ohos.para`、`services/etc/param/ohos_const/ohos.para`、`services/etc/param/ohos.startup.para`；DAC：`services/etc/param/ohos.para.dac`（格式"参数名前缀 属主:属组:权限[:int]"，如 `ohos.servicectrl.` = system:servicectrl:0775）；标签内存：`services/etc/param/ohos.para.size`；服务cfg：`services/param/watcher/etc/param_watcher.cfg`、`device_info/etc/deviceinfoservice.cfg`（字段name/path/critical/uid/gid/start-mode/saspawn/secon/bootevents等）；sa_profile：`services/param/watcher/sa_profile/param_watcher.json`、`device_info/etc/3902.json`（process/systemability数组：name/libpath/run-on-create/distributed/dump_level/recycle-strategy/stop-on-demand）；sandbox：`services/sandbox/system-sandbox.json`、`services/sandbox/chipset-sandbox.json` 及各自64位变体（system-sandbox64.json、chipset-sandbox64.json）、`services/sandbox/appservice-sandbox.json`（sandbox-root/mount-bind-paths/symbol-links）；ueventd：`ueventd/etc/ueventd.config`（device/sysfs/firmware节：节点路径属主权限） |
 | 声明对象 | 启动作业与服务、参数默认值与权限、SA注册、沙箱目录、设备节点规则 |
 | 使用者 | 产品/各子系统配置编写者；解析方为init、param服务、samgr、ueventd |
 
