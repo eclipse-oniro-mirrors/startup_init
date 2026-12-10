@@ -26,10 +26,10 @@
 |---|---|---|---|---|
 | `interfaces/innerkits/include/syspara/parameter.h` | libbegetutil / libsystemparam | GetParameter / SetParameter / WaitParameter 族 | 系统参数读写与等待 | 系统参数读写与等待（syspara C API） |
 | `interfaces/innerkits/include/param/sys_param.h` | libbegetutil | CachedParameter 族 | 高频读取参数的免IPC缓存 | 系统参数高频缓存（CachedParameter） |
-| `interfaces/innerkits/include/syspara/parameters.h` | libbegetutil | OHOS::system 包装 | std::string/模板化参数读写 | 系统参数 C++ 包装（OHOS::system） |
+| `interfaces/innerkits/include/syspara/parameters.h`、`interfaces/innerkits/include/syspara/param_wrapper.h` | libbegetutil | OHOS::system C++接口 | 模板/异常安全与返回码+出参两种 C++ 接口风格 | 系统参数 C++ 接口（OHOS::system） |
 | `interfaces/innerkits/include/syspara/sysversion.h` | libbegetutil | GetMajorVersion 族 | 版本号拆解查询 | 设备信息与版本 getter（进程内） |
 | `interfaces/innerkits/include/syspara/parameter.h`（AclGet* 声明） | libbeget_proxy | AclGetDevUdid / AclGetSerial / AclGetBoard* 等 | 经SA 3902的设备标识查询 | 设备信息 ACL 查询（DeviceInfo SA 3902 客户端） |
-| `interfaces/innerkits/include/service_control.h` | libbegetutil | ServiceControl 族 | 跨进程启停/查询系统服务 | 服务控制（service_control） |
+| `interfaces/innerkits/include/service_control.h` | libbegetutil | ServiceControl 族 | 跨进程启停/查询系统服务（无 JS 面） | 服务控制（service_control） |
 | `interfaces/innerkits/include/service_watcher.h` | libbeget_proxy | ServiceWatchForStatus | 订阅服务状态变化 | 服务状态订阅（service_watcher） |
 | `interfaces/innerkits/include/syspara/parameter.h`（Watch 族）、`interfaces/innerkits/include/param/init_param.h` | libbeget_proxy | WatchParameter / SystemWatchParameter / RemoveParameterWatcher | 订阅参数值变化（SA 3901） | 参数值订阅（param_watcher SA 3901 客户端） |
 | `interfaces/innerkits/include/init_socket.h`、`interfaces/innerkits/include/init_file.h`、`interfaces/innerkits/include/fd_holder.h` | libbegetutil | GetControlSocket / GetControlFile / ServiceSaveFd 族 | 取 pre-fork socket、cfg下发fd、fd代持 | 运行时句柄获取（socket / file / fd_holder） |
@@ -43,8 +43,8 @@
 | `interfaces/innerkits/include/fs_manager/fs_manager.h`（主）、`interfaces/innerkits/fs_manager/libfs_dm/include/fs_dm.h` 等 | libfsmanager_static / libfs_dm / libfs_hvb / dm_verity / switch_root / erofs_overlay | MountAllWithFstabFile / FsDm* / FsHvb* | 挂载与虚拟块设备管理 | 文件系统管理（fs_manager） |
 | `interfaces/innerkits/seccomp/include/seccomp_policy.h` | seccomp | SetSeccompPolicyWithName / IsEnableSeccomp | 进程加载seccomp策略 | seccomp 策略加载（libseccomp） |
 | `interfaces/innerkits/control_fd/control_fd.h` | libcontrolfd（静态库） | CmdServiceInit / CmdClientInit | init控制通道（begetctl/appspawn侧） | 控制通道（control_fd） |
-| `interfaces/innerkits/token/hal_token.h`、`interfaces/innerkits/include/token/token.h` | libtoken_hal 产品适配 | ReadToken / WriteToken / GetAcKey | 设备令牌读写HAL | 设备令牌 HAL（token） |
-| `initsync/include/init_stage.h` | initsync 源集 | InitListen / SystemInitStage | quickstart ioctl 启动阶段同步 | 启动阶段同步（initsync quickstart） |
+| `interfaces/innerkits/token/hal_token.h`、`interfaces/innerkits/include/token/token.h` | libtoken_hal 产品适配 | ReadToken / WriteToken / GetAcKey | 设备令牌读写HAL（非导出面：无 versionscript 符号，产品适配专用） | 设备令牌 HAL（token） |
+| `initsync/include/init_stage.h` | initsync 源集 | InitListen / SystemInitStage | quickstart ioctl 启动阶段同步（lite 专有：lite_component 构建） | 启动阶段同步（initsync quickstart） |
 
 ### 2. SA IPC接口（IDL）
 

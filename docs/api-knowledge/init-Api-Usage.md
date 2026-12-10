@@ -10,7 +10,7 @@
 | 子维度 | 内容 |
 |---|---|
 | 需求描述 | 新系统服务启动时从系统参数读取自身配置（特性开关、级别等）；高频读取需缓存。SDD设计先确定三件事：调用方身份（系统服务/三方应用）、是否需要写权限、读频次（一次 vs 每帧） |
-| 涉及API | [API实体知识](init-Api.md) 系统参数读写与等待（syspara C API）→ GetParameter / GetIntParameter / SetParameter；高频路径→ 系统参数高频缓存（CachedParameterCreate/Get/Destroy） |
+| 涉及API | [API实体知识](init-Api.md) 系统参数读写与等待（syspara C API）→ GetParameter / GetIntParameter / SetParameter；高频路径→ 系统参数高频缓存（CachedParameterCreate/Get/Destroy）；JS 应用侧对应 @ohos.systemParameterEnhance（跨仓 d.ts） |
 | 用法骨架 | 一次读取：GetParameter查值带def；高频读取：Create→每帧Get→Destroy；设置：SetParameter后可WaitParameter确认 |
 | 约束检查点 | 键96字节小写数字下划线点；值96字节；三方应用默认只读；写需DAC放行（`services/etc/param/ohos.para.dac`）；读失败返回def不是错误；CachedParameter同句柄跨线程需外部同步 |
 | 常见错误 | 把"返回def"当成功值→根因：查不到不报错→正确做法：对关键参数先用WaitParameter等init期赋值；高频场景每次GetParameter→根因：trie查找开销→正确做法：CachedParameter |
@@ -121,7 +121,7 @@ static int MyParamPostLoad(const HOOK_INFO *info, void *ctx)
 | 需求描述 | 新系统服务需收敛syscall攻击面，接入系统seccomp基线或独立策略。SDD设计先确定：进程类别（SYSTEM_SA/SYSTEM_OTHERS/APP/INDIVIDUAL）、策略名（独立策略必须与服务名一致）、设置时机（setuid前） |
 | 涉及API | [API实体知识](init-Api.md) seccomp 策略加载（libseccomp）→ SetSeccompPolicyWithName / IsEnableSeccomp；策略文件 `services/modules/seccomp/seccomp_policy` |
 | 用法骨架 | 进程初始化早期（SetPerms流程中、setuid之前）调用SetSeccompPolicyWithName→确认返回true→继续业务 |
-| 约束检查点 | **必须在setuid前设置**（顺序错误=安全回归，见 [../knowledge/coding-standards.md](../knowledge/coding-standards.md)）；INDIVIDUAL型filtername==服务名；策略文件变更需经安全评审（blocklist加严可致SIGSYS杀进程）；勿手改生成的lib*_filter.z.so |
+| 约束检查点 | **必须在setuid前设置**（顺序错误=安全回归，见 [../knowledge/coding-standards.md](../knowledge/coding-standards.md)）；INDIVIDUAL型filtername==服务名；策略文件变更需经安全评审（blocklist加严可致SIGSYS杀进程）；勿手改生成的lib*_filter.z.so；策略文件由对应服务责任田看护（init 仓承载、内容归属各服务团队，变更需对应责任田评审） |
 | 常见错误 | exec后再设置→根因：子进程已换栈→正确做法：孵化器/进程main早期；策略名与进程名不一致→加载失败返回false |
 
 ```cpp

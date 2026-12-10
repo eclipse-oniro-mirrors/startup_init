@@ -31,7 +31,7 @@
 |---|---|
 | 权限与授权 | 写参数受DAC（`services/etc/param/ohos.para.dac`）与SELinux标签双重校验；三方应用默认仅get/watch；服务控制类前缀（ohos.servicectrl.等）限system用户组 |
 | 错误码 | `interfaces/innerkits/include/syspara/sysparam_errno.h`：EC_SUCCESS 0、EC_FAILURE -1、EC_INVALID -9（参数非法）、EC_SYSTEM_ERR -10（含Wait超时）；对外d.ts错误码 SYSPARAM_NOT_FOUND -14700101、SYSPARAM_INVALID_VALUE -14700102、SYSPARAM_PERMISSION_DENIED -14700103、SYSPARAM_SYSTEM_ERROR -14700104、SYSPARAM_WAIT_TIMEOUT -14700105；env-config 新码族（2026-12-09 核实新增）：SYSPARAM_ENV_CONFIG_FULL -14700106（Appenv 配置条目达 256 上限）、SYSPARAM_INVALID_USERID -14700109（Appenv 调用方 userid 非法）、SYSPARAM_USERID_OUT_OF_RANGE -14700110（显式 userid 超出 [100,999]）；内部码另见 `interfaces/innerkits/include/param/init_param.h` 的 PARAM_CODE 枚举（100起） |
-| 线程与并发 | Get族只读共享内存，线程安全；Set走socket可多线程并发；返回字符串的getter使用静态缓冲，跨线程并发读同一getter不安全 |
+| 线程与并发 | Get族只读共享内存，线程安全；Set走socket可多线程并发；返回字符串的 getter 使用静态缓冲：多线程同时调用**同一** getter 存在数据竞争（同一缓冲被并发读写），不同 getter 各自独立缓冲；Get 数值族与 Set 本身线程安全 |
 | 容量与配额 | 参数名/值各96字节；const参数值4096字节；默认等待超时 DEFAULT_PARAM_WAIT_TIMEOUT 30s、默认设置超时 DEFAULT_PARAM_SET_TIMEOUT 15s（宏在 `interfaces/innerkits/include/param/init_param.h`） |
 | 稳定性等级 | 符号清单冻结：Get/Set/Wait/Find等以 `interfaces/innerkits/libbegetutil.versionscript` 与 `interfaces/innerkits/libsystemparam.versionscript` 为界，签名与错误码变更需兼容性评审 |
 
@@ -88,7 +88,7 @@
 |---|---|
 | 上游依赖 | WorkSpace共享内存布局（`interfaces/innerkits/include/param/sys_param.h` 定义 ParamTrieHeader/WorkSpace） |
 | 下游影响 | 无 |
-| 平级关联 | 与GetParameter等价语义、更快的读路径；高频热点参数（如debug开关）优先选择 |
+| 平级关联 | 与GetParameter等价语义、更快的读路径；高频热点参数（如debug开关）优先选择；JS 面对应跨仓 d.ts `interface/sdk-js/api/@ohos.deviceInfo.d.ts`（工作区路径） |
 
 ### 代码与符号
 
@@ -99,14 +99,14 @@
 | IPC接口码/协议 | 无（纯进程内共享内存） |
 | 测试参考 | `test/unittest/param/atomic_unittest.cpp` |
 
-## 系统参数 C++ 包装（OHOS::system）
+## 系统参数 C++ 接口（OHOS::system）
 
 ### 接口定义
 
 | 子维度 | 内容 |
 |---|---|
-| 头文件与目标库 | `interfaces/innerkits/include/syspara/parameters.h`（模板版，libbegetutil）；`interfaces/innerkits/include/syspara/param_wrapper.h`（旧版） |
-| 关键方法 | `OHOS::system::GetParameter(key, def)` 返回std::string；`GetBoolParameter(key, def)`；模板接口 `GetIntParameter`、`GetUintParameter`（带min/max值域裁剪）；`SetParameter(key, value)` 返回bool；`GetDeviceType()`；param_wrapper.h旧接口 `GetStringParameter(key, value, def)`、`GetIntParameter(key, def)` |
+| 头文件与目标库 | `interfaces/innerkits/include/syspara/parameters.h`（模板/异常安全风格，libbegetutil）；`interfaces/innerkits/include/syspara/param_wrapper.h`（返回码+出参风格——两者为并存的 C++ 接口风格而非新旧关系，param_wrapper.h 为 CJ FFI 所用，见 `interfaces/kits/cj/src_enhance/system_parameter_ffi.cpp`） |
+| 关键方法 | `OHOS::system::GetParameter(key, def)` 返回std::string；`GetBoolParameter(key, def)`；模板接口 `GetIntParameter`、`GetUintParameter`（带min/max值域裁剪）；`SetParameter(key, value)` 返回bool；`GetDeviceType()`；param_wrapper.h 风格 `GetStringParameter(key, value, def)`、`GetIntParameter(key, def)`（语义同 syspara C API 组，不重复列举） |
 | 数据类型 | std::string接口；模板参数T限定整数类型 |
 | 获取方式 | 直接调用（无对象） |
 
@@ -276,7 +276,7 @@
 |---|---|
 | 上游依赖 | param消息通道；init服务管理器（[../knowledge/init-Entity.md](../knowledge/init-Entity.md) 服务一节） |
 | 下游影响 | 服务fork/kill、重启策略判定（once/importance/critical，[../knowledge/glossary.md](../knowledge/glossary.md) 保活三字段一节） |
-| 平级关联 | begetctl的service控制子命令同源；ServiceWatchForStatus提供完成语义 |
+| 平级关联 | begetctl的service控制子命令同源；ServiceWatchForStatus提供完成语义；**无 JS 面**：sdk-js 无服务控制类 d.ts（实测），应用侧不可直接调用——间接通道为 begetctl 命令与 `startup.service.ctl` 参数前缀 |
 
 ### 代码与符号
 
@@ -370,7 +370,7 @@
 |---|---|
 | 上游依赖 | param_watcher SA 3901（`services/param/watcher/sa_profile/param_watcher.json`；ID常量在跨仓samgr）；watch机制见 [../knowledge/init-Technology.md](../knowledge/init-Technology.md) 系统参数服务一节 |
 | 下游影响 | SA 3901进程按需拉起（start-mode boot，[../knowledge/glossary.md](../knowledge/glossary.md) 按需启动一节） |
-| 平级关联 | NAPI systemparameter watch接口同源；与trigger/条件job（init进程内）区分：trigger只在init内执行，watcher跨进程通知 |
+| 平级关联 | NAPI systemparameter watch接口同源；与trigger/条件job（init进程内）区分：trigger只在init内执行，watcher跨进程通知；JS 面对应跨仓 d.ts `interface/sdk-js/api/@ohos.systemParameterEnhance.d.ts`（工作区路径，watch 接口） |
 
 ### 代码与符号
 
@@ -652,7 +652,7 @@
 |---|---|
 | 上游依赖 | `services/etc/passwd`、`services/etc/group`（uid/gid源数据） |
 | 下游影响 | 无 |
-| 平级关联 | init_module_engine插件同样使用这些容器 |
+| 平级关联 | init_module_engine插件同样使用这些容器；本组符号（OH_HashMap*/OH_List*/DecodeUid/StartupLog）均为 libbegetutil versionscript 导出面成员，属对外 API 而非仅通用实现知识（容器实现机制见 [../knowledge/init-Technology.md](../knowledge/init-Technology.md)） |
 
 ### 代码与符号
 
@@ -840,7 +840,7 @@
 |---|---|
 | 上游依赖 | libseccomp/bpf；策略基线 `services/modules/seccomp/seccomp_policy` |
 | 下游影响 | 进程syscall边界；加严可致SIGSYS杀进程（[../knowledge/init-Technology.md](../knowledge/init-Technology.md) Seccomp策略机制一节） |
-| 平级关联 | appspawn/nwebspawn的spawn侧策略与其进程内APP策略分层 |
+| 平级关联 | appspawn/nwebspawn的spawn侧策略与其进程内APP策略分层；策略文件责任田：`services/modules/seccomp/seccomp_policy` 下各服务策略内容归属对应服务责任田看护（init 仓承载），变更需其评审 |
 
 ### 代码与符号
 
@@ -904,7 +904,7 @@
 
 | 子维度 | 内容 |
 |---|---|
-| 头文件与目标库 | `interfaces/innerkits/include/token/token.h`（接口声明）、`interfaces/innerkits/token/hal_token.h`（HAL）；实现由产品在 `interfaces/hals/utils/token/hal_token.c` 适配 |
+| 头文件与目标库 | `interfaces/innerkits/include/token/token.h`（接口声明）、`interfaces/innerkits/token/hal_token.h`（HAL）；实现由产品在 `interfaces/hals/utils/token/hal_token.c` 适配；**非导出面**：上述函数不在任何 versionscript 导出清单（三份清单实测均无），亦不在 bundle.json inner_kits——产品 HAL 适配专用 |
 | 关键方法 | `ReadToken(token, len)`、`WriteToken(token, len)`、`GetAcKey(acKey, len)`、`GetProdId(productId, len)`、`GetProdKey(productKey, len)` |
 | 数据类型 | token为厂商密文块（长度由产品定义） |
 | 获取方式 | 直接调用（走HAL产品实现） |
@@ -951,7 +951,7 @@
 
 | 子维度 | 内容 |
 |---|---|
-| 头文件与目标库 | `initsync/include/init_stage.h`（libinitsync_shared/libinitsync_static，`initsync/BUILD.gn`） |
+| 头文件与目标库 | `initsync/include/init_stage.h`（libinitsync_shared/libinitsync_static，`initsync/BUILD.gn`）；**lite 专有**：以 lite_component 构建（引 build/lite 配置），标准系统不构建 |
 | 关键方法 | `InitListen(eventMask, wait)` 监听阶段事件；`SystemInitStage(stage)` 上报阶段完成；`InitStageFinished()` 查询是否完成；`TriggerStage(event, wait, stagelevel)` 触发阶段推进 |
 | 数据类型 | QuickstartStage枚举（头文件）；QUICKSTART_IOC_MAGIC 'T'；QUICKSTART_NOTIFY/QUICKSTART_LISTEN/QUICKSTART_STAGE ioctl命令；QUICKSTART_NODE "/dev/quickstart" |
 | 获取方式 | 直接调用（ioctl封装） |
@@ -1017,7 +1017,7 @@
 | 子维度 | 内容 |
 |---|---|
 | 权限与授权 | OH_GetDiskSN需 ohos.permission.ACCESS_DISK_PHY_INFO，无权限返回201（BOARD_INFO_PERMISSION_DENIED_CODE） |
-| 错误码 | 字符串getter失败NULL；整数getter失败0或-1（见头文件各注释） |
+| 错误码 | 字符串getter失败NULL；整数getter失败0或-1（见头文件各注释）；boardinfo 面：BOARD_INFO_INVALID_PARAM_CODE 401（参数非法）与 BOARD_INFO_PERMISSION_DENIED_CODE 201（权限拒绝），定义于 `interfaces/innerkits/include/syspara/parameter.h` |
 | 线程与并发 | OH_GetOdid线程安全；其余getter静态缓冲非线程安全（头文件注释明示） |
 | 容量与配额 | 65字节buffer族（diskSn等） |
 | 稳定性等级 | API评审冻结：导出符号以 kits/syscap 符号清单文件为界（35个符号，见 `interfaces/kits/syscap/BUILD.gn`）；@since标注随d.ts走 |
@@ -1028,7 +1028,7 @@
 |---|---|
 | 上游依赖 | libbegetutil + libbeget_proxy（内部转发AclGet*） |
 | 下游影响 | 无 |
-| 平级关联 | 与进程内getter、NAPI deviceinfo模块同源；d.ts在跨仓interface/sdk_c（Basic Services Kit） |
+| 平级关联 | 与进程内getter、NAPI deviceinfo模块同源；sdk声明文件（跨仓，工作区路径）：`interface/sdk-js/api/@ohos.deviceInfo.d.ts`、`interface/sdk-js/api/@ohos.boardInfo.d.ts` |
 
 ### 代码与符号
 
@@ -1186,7 +1186,7 @@
 
 | 子维度 | 内容 |
 |---|---|
-| 契约位置与解析方 | 启动cfg（JSON）：`services/etc/init.cfg` 等由init解析（结构jobs/services/import；加载序 /system/etc/init < /vendor/etc/init，分组配置 `services/etc/device.boot.group.cfg`）；参数para：`services/etc/param/ohos.para`、`services/etc/param/ohos_const/ohos.para`、`services/etc/param/ohos.startup.para`；DAC：`services/etc/param/ohos.para.dac`（格式"参数名前缀 属主:属组:权限[:int]"，如 `ohos.servicectrl.` = system:servicectrl:0775）；标签内存：`services/etc/param/ohos.para.size`；服务cfg：`services/param/watcher/etc/param_watcher.cfg`、`device_info/etc/deviceinfoservice.cfg`（字段name/path/critical/uid/gid/start-mode/saspawn/secon/bootevents等）；sa_profile：`services/param/watcher/sa_profile/param_watcher.json`、`device_info/etc/3902.json`（process/systemability数组：name/libpath/run-on-create/distributed/dump_level/recycle-strategy/stop-on-demand）；sandbox：`services/sandbox/system-sandbox.json`、`services/sandbox/chipset-sandbox.json` 及各自64位变体（system-sandbox64.json、chipset-sandbox64.json）、`services/sandbox/appservice-sandbox.json`（sandbox-root/mount-bind-paths/symbol-links）；ueventd：`ueventd/etc/ueventd.config`（device/sysfs/firmware节：节点路径属主权限） |
+| 契约位置与解析方 | 启动cfg（JSON）：`services/etc/init.cfg` 等由init解析（结构jobs/services/import；加载序 /system/etc/init < /vendor/etc/init，分组配置 `services/etc/device.boot.group.cfg`）；参数para：`services/etc/param/ohos.para`、`services/etc/param/ohos_const/ohos.para`、`services/etc/param/ohos.startup.para`；DAC：`services/etc/param/ohos.para.dac`（格式"参数名前缀 属主:属组:权限[:int]"，如 `ohos.servicectrl.` = system:servicectrl:0775）；标签内存：`services/etc/param/ohos.para.size`；服务cfg：`services/param/watcher/etc/param_watcher.cfg`、`device_info/etc/deviceinfoservice.cfg`（字段name/path/critical/uid/gid/start-mode/saspawn/secon/bootevents等）；sa_profile：`services/param/watcher/sa_profile/param_watcher.json`、`device_info/etc/3902.json`（process/systemability数组：name/libpath/run-on-create/distributed/dump_level/recycle-strategy/stop-on-demand）；sandbox：`services/sandbox/system-sandbox.json`、`services/sandbox/chipset-sandbox.json` 及各自64位变体（system-sandbox64.json、chipset-sandbox64.json）、`services/sandbox/appservice-sandbox.json`（sandbox-root/mount-bind-paths/symbol-links）；ueventd：`ueventd/etc/ueventd.config`（device/sysfs/firmware节：节点路径属主权限）；lite 侧（mini/small）使用 `services/etc_lite` 等精简配置（无 trigger/条件 job 与部分服务字段） |
 | 声明对象 | 启动作业与服务、参数默认值与权限、SA注册、沙箱目录、设备节点规则 |
 | 使用者 | 产品/各子系统配置编写者；解析方为init、param服务、samgr、ueventd |
 

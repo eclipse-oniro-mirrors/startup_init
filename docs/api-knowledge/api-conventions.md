@@ -17,6 +17,7 @@
 - 内部PARAM_CODE族（`interfaces/innerkits/include/param/init_param.h`，100~117及DAC_RESULT 1000~1002）追加不复用、不重排。
 - INIT_服务错误码族以XX宏表维护（`interfaces/innerkits/include/init_error.h` 的 INIT_ERRNO_MAP），新增项在宏表追加一行（枚举值随表序自动分配，禁止中间插入）。
 - C接口惯例：0成功；负值错误；字符串getter失败NULL；bool型仅用于状态查询（如 IsEnableSeccomp）。新增API须写明返回值语义（受理还是完成）。
+- 应用面标准码：401（参数非法）/ 201（权限拒绝）用于应用 C API/JS 面（BOARD_INFO_INVALID_PARAM_CODE / BOARD_INFO_PERMISSION_DENIED_CODE，`interfaces/innerkits/include/syspara/parameter.h`），与跨仓 d.ts 错误语义一致。
 
 ## 权限与安全
 
@@ -24,13 +25,13 @@
 - 服务控制面：`startup.service.ctl` 与 `startup.device.ctl` 前缀权限行不得弱化（servicectrl/powerctrl组）。
 - C API/NAPI权限：需要应用权限的接口在头文件以permission注释声明（如 `interfaces/kits/syscap/include/deviceinfo.h` 的 ohos.permission.ACCESS_DISK_PHY_INFO），错误码201。
 - fd安全：fd_holder仅允许本服务fd（服务侧校验）；sandbox JSON的mount-bind字段变更影响隔离边界。
-- 敏感信息：UDID/Serial/Token/diskSN类标识不得进普通日志（AGENTS/日志规范）；dump输出按dump_level声明收敛。
+- 敏感信息：UDID/Serial/Token/diskSN类标识不得进普通日志（AGENTS/日志规范）；dump输出按dump_level声明收敛。涉及 API：GetDevUdid、GetSerial、AclGet* 族、OH_GetOdid、OH_GetDiskSN、OH_BoardInfo_GetBoardSn、ReadToken（非导出，产品侧）及 dump 类命令。
 
 ## 兼容性与版本
 
 - **符号边界（本仓最严格约束）**：三个versionscript + kits/syscap 符号清单 + libinit.stub.json 是导出面的唯一真值。既有符号的签名/语义/返回值/错误码变更须兼容性评审（AGENTS明确列为Do-not规则）；删除导出符号=破坏innerapi_tags（libbegetutil/libsystemparam标 chipsetsdk_sp+platformsdk，kits/syscap 库属应用C API类）。
 - **IPC与IDL**：`interfaces/innerkits/IDeviceInfo.idl`、`services/param/watcher/IWatcherManager.idl`、`services/param/watcher/IWatcher.idl` 变更需两侧（proxy/stub生成物）同步重生成并全量编译；方法不得删改签名，新增方法追加在接口尾部。
-- **SA ID同步点**：3901/3902登记两处——本仓sa_profile（`services/param/watcher/sa_profile/param_watcher.json`、`device_info/etc/3902.json`）与跨仓samgr `system_ability_definition.h`（ID常量 PARAM_WATCHER_DISTRIBUTED_SERVICE_ID / SYSPARAM_DEVICE_SERVICE_ID）；新增SA需两侧同步申请。
+- **SA ID同步点**：3901/3902登记两处——本仓sa_profile（`services/param/watcher/sa_profile/param_watcher.json`、`device_info/etc/3902.json`）与跨仓samgr `system_ability_definition.h`（ID常量 PARAM_WATCHER_DISTRIBUTED_SERVICE_ID / SYSPARAM_DEVICE_SERVICE_ID）；新增SA需两侧同步申请。跨仓面由对应责任田看护：d.ts/sdk 声明归 SDK 接口责任田、SA ID 常量归 samgr 责任田、seccomp 各服务策略归对应服务责任田——本仓侧变更需同步知会对应责任田。
 - **bootstage枚举**：INIT_BOOTSTAGE值冻结（插件按数值注册），新阶段值追加不重排。
 - **C API/公共API**：d.ts在跨仓interface/sdk_c，本仓头文件@since标注须与d.ts一致；新增C API符号须同时登记 kits/syscap 符号清单文件并走API评审。
 - **配置格式**：cfg/para/sandbox/ueventd.config字段是新旧镜像共存的启动契约——删除字段或变更语义需评估OTA升级路径；参数加载优先级 system < chipset < sys_prod < chip_prod（对应系统/芯片/系统产品/芯片产品组件目录）不得调整（AGENTS ask-before规则）。
