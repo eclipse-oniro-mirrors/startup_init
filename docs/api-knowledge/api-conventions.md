@@ -31,7 +31,7 @@
 
 - **符号边界（本仓最严格约束）**：三个versionscript + kits/syscap 符号清单 + libinit.stub.json 是导出面的唯一真值。既有符号的签名/语义/返回值/错误码变更须兼容性评审（AGENTS明确列为Do-not规则）；删除导出符号=破坏innerapi_tags（libbegetutil/libsystemparam标 chipsetsdk_sp+platformsdk，kits/syscap 库属应用C API类）。
 - **IPC与IDL**：`interfaces/innerkits/IDeviceInfo.idl`、`services/param/watcher/IWatcherManager.idl`、`services/param/watcher/IWatcher.idl` 变更需两侧（proxy/stub生成物）同步重生成并全量编译；方法不得删改签名，新增方法追加在接口尾部。
-- **SA ID同步点**：3901/3902登记两处——本仓sa_profile（`services/param/watcher/sa_profile/param_watcher.json`、`device_info/etc/3902.json`）与跨仓samgr `system_ability_definition.h`（ID常量 PARAM_WATCHER_DISTRIBUTED_SERVICE_ID / SYSPARAM_DEVICE_SERVICE_ID）；新增SA需两侧同步申请。跨仓面由对应责任田看护：d.ts/sdk 声明归 SDK 接口责任田、SA ID 常量归 samgr 责任田、seccomp 各服务策略归对应服务责任田——本仓侧变更需同步知会对应责任田。
+- **SA ID同步点**：3901/3902登记两处——本仓sa_profile（`services/param/watcher/sa_profile/param_watcher.json`、`device_info/etc/3902.json`）与跨仓samgr `system_ability_definition.h`（ID常量 PARAM_WATCHER_DISTRIBUTED_SERVICE_ID / SYSPARAM_DEVICE_SERVICE_ID）；新增SA需两侧同步申请。跨仓面看护以仓评审边界为准：d.ts/sdk 声明经 interface 仓评审流程（具体归属以该仓评审规则为准，该仓无 CODEOWNERS 佐证）、SA ID 常量文件在 samgr 仓内（变更经其评审）、seccomp 策略基线影响全部原生服务与应用（变更需安全评审并知会受影响服务方）——本仓侧变更需同步知会对应仓/受影响方。
 - **bootstage枚举**：INIT_BOOTSTAGE值冻结（插件按数值注册），新阶段值追加不重排。
 - **C API/公共API**：d.ts在跨仓interface/sdk_c，本仓头文件@since标注须与d.ts一致；新增C API符号须同时登记 kits/syscap 符号清单文件并走API评审。
 - **配置格式**：cfg/para/sandbox/ueventd.config字段是新旧镜像共存的启动契约——删除字段或变更语义需评估OTA升级路径；参数加载优先级 system < chipset < sys_prod < chip_prod（对应系统/芯片/系统产品/芯片产品组件目录）不得调整（AGENTS ask-before规则）。

@@ -31,7 +31,7 @@
 |---|---|
 | 权限与授权 | 写参数受DAC（`services/etc/param/ohos.para.dac`）与SELinux标签双重校验；三方应用默认仅get/watch；服务控制类前缀（ohos.servicectrl.等）限system用户组 |
 | 错误码 | `interfaces/innerkits/include/syspara/sysparam_errno.h`：EC_SUCCESS 0、EC_FAILURE -1、EC_INVALID -9（参数非法）、EC_SYSTEM_ERR -10（含Wait超时）；对外d.ts错误码 SYSPARAM_NOT_FOUND -14700101、SYSPARAM_INVALID_VALUE -14700102、SYSPARAM_PERMISSION_DENIED -14700103、SYSPARAM_SYSTEM_ERROR -14700104、SYSPARAM_WAIT_TIMEOUT -14700105；env-config 新码族（2026-12-09 核实新增）：SYSPARAM_ENV_CONFIG_FULL -14700106（Appenv 配置条目达 256 上限）、SYSPARAM_INVALID_USERID -14700109（Appenv 调用方 userid 非法）、SYSPARAM_USERID_OUT_OF_RANGE -14700110（显式 userid 超出 [100,999]）；内部码另见 `interfaces/innerkits/include/param/init_param.h` 的 PARAM_CODE 枚举（100起） |
-| 线程与并发 | Get族只读共享内存，线程安全；Set走socket可多线程并发；返回字符串的 getter 使用静态缓冲：多线程同时调用**同一** getter 存在数据竞争（同一缓冲被并发读写），不同 getter 各自独立缓冲；Get 数值族与 Set 本身线程安全 |
+| 线程与并发 | Get族只读共享内存，线程安全；Set走socket可多线程并发；返回字符串的 getter 采用静态缓存指针悬挂：多线程**同时第一次**调用同一 getter 对该指针存在无同步竞态（C11 UB；实践后果限于竞态窗口内偶发一次性小内存泄漏，无脏读/崩溃——GetSerial_ 带 double-check、GetOSFullName 无）；缓存发布后返回**进程级共享只读缓冲，调用方不得释放或写入**；不同 getter 缓存相互独立；Get 数值族与 Set 线程安全（GetDevUdid 出参式、OH_GetOdid thread-local 亦安全） |
 | 容量与配额 | 参数名/值各96字节；const参数值4096字节；默认等待超时 DEFAULT_PARAM_WAIT_TIMEOUT 30s、默认设置超时 DEFAULT_PARAM_SET_TIMEOUT 15s（宏在 `interfaces/innerkits/include/param/init_param.h`） |
 | 稳定性等级 | 符号清单冻结：Get/Set/Wait/Find等以 `interfaces/innerkits/libbegetutil.versionscript` 与 `interfaces/innerkits/libsystemparam.versionscript` 为界，签名与错误码变更需兼容性评审 |
 
@@ -840,7 +840,7 @@
 |---|---|
 | 上游依赖 | libseccomp/bpf；策略基线 `services/modules/seccomp/seccomp_policy` |
 | 下游影响 | 进程syscall边界；加严可致SIGSYS杀进程（[../knowledge/init-Technology.md](../knowledge/init-Technology.md) Seccomp策略机制一节） |
-| 平级关联 | appspawn/nwebspawn的spawn侧策略与其进程内APP策略分层；策略文件责任田：`services/modules/seccomp/seccomp_policy` 下各服务策略内容归属对应服务责任田看护（init 仓承载），变更需其评审 |
+| 平级关联 | appspawn/nwebspawn的spawn侧策略与其进程内APP策略分层；策略文件看护：`services/modules/seccomp/seccomp_policy` 为全部原生服务与应用的 syscall 基线（AGENTS 约束：勿随意修改），变更需安全评审并知会受影响服务方；seccomp 插件本身在本仓责任田（CODEOWNERS）内 |
 
 ### 代码与符号
 
