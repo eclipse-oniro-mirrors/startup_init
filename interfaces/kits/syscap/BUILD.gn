@@ -40,6 +40,13 @@ ohos_shared_library("deviceinfo_ndk") {
     ]
     defines += [ "DEPENDENT_APPEXECFWK_BASE" ]
   }
+  branch_protector_ret = "pac_ret"
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+
   innerapi_tags = [ "ndk" ]
   part_name = "init"
   subsystem_name = "startup"

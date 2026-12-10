@@ -40,6 +40,13 @@ ohos_shared_library("deviceinfo") {
     defines += [ "DEPENDENT_APPEXECFWK_BASE" ]
   }
 
+  branch_protector_ret = "pac_ret"
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+
   relative_install_dir = "module"
   subsystem_name = "startup"
   part_name = "init"
@@ -64,6 +71,14 @@ ohos_shared_library("systemparameter") {
     "bounds_checking_function:libsec_shared",
     "napi:ace_napi",
   ]
+
+  branch_protector_ret = "pac_ret"
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+
   relative_install_dir = "module"
   subsystem_name = "startup"
   part_name = "init"
@@ -85,6 +100,14 @@ ohos_shared_library("systemparameterenhance") {
     "bounds_checking_function:libsec_shared",
     "napi:ace_napi",
   ]
+
+  branch_protector_ret = "pac_ret"
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+
   relative_install_dir = "module"
   subsystem_name = "startup"
   part_name = "init"
