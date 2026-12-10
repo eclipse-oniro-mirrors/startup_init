@@ -465,7 +465,7 @@ static void FuzzAddParamSecurityNode(const uint8_t *data, size_t size)
 {
     uint8_t scenario = (size > 0) ? data[0] % ADD_PARAM_SECURITY_SCN_COUNT : 0;
     TraceScn(FUNC_ADD_PARAM_SECURITY_NODE, scenario);
-    ParamAuditData &audit = {};
+    ParamAuditData audit{};
     switch (scenario) {
         case APSN_SCN_NULL_AUDIT: {
             WorkSpace *ws = CreateLocalWS("fuzz_apsn_valid", LOCAL_AREA_SIZE);
