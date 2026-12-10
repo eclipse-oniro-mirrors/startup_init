@@ -998,7 +998,7 @@
 
 | 子维度 | 内容 |
 |---|---|
-| 头文件与目标库 | `interfaces/kits/syscap/include/deviceinfo.h` 及同目录 syscap 头文件（构建目标与 innerapi_tags 声明见 `interfaces/kits/syscap/BUILD.gn`） |
+| 头文件与目标库 | `interfaces/kits/syscap/include/deviceinfo.h`、同目录 syscap 头文件与 `interfaces/kits/syscap/include/boardinfo.h`（板级信息，构建目标与 innerapi_tags 声明见 `interfaces/kits/syscap/BUILD.gn`） |
 | 关键方法 | 设备信息：`OH_GetDeviceType`、`OH_GetManufacture`、`OH_GetBrand`、`OH_GetMarketName`、`OH_GetProductSeries`、`OH_GetProductModel`、`OH_GetProductModelAlias`（@since 14）、`OH_GetSoftwareModel`、`OH_GetHardwareModel`、`OH_GetBootloaderVersion`、`OH_GetAbiList`、`OH_GetSecurityPatchTag`、`OH_GetDisplayVersion`、`OH_GetIncrementalVersion`、`OH_GetOsReleaseType`、`OH_GetOSFullName`、`OH_GetSdkApiVersion`、`OH_GetSdkMinorApiVersion`（@since 19）、`OH_GetSdkPatchApiVersion`（@since 19）、`OH_GetFirstApiVersion`、`OH_GetVersionId`、`OH_GetBuildType`、`OH_GetBuildUser`、`OH_GetBuildHost`、`OH_GetBuildTime`、`OH_GetBuildRootHash`、`OH_GetDistributionOS*`（4个）、`OH_GetDiskSN(diskSn)`（@since 26.1.0）、`OH_GetOdid`（@since 26.1.0，线程安全）；syscap：`canIUse(cap)`、`OH_IsApiVersionGreaterOrEqual(major, minor, patch)`（@since 19）；板级信息（2026-12-09 核实新增）：`OH_BoardInfo_GetCpuId(void)`（@since 26.1.0）、`OH_BoardInfo_GetBoardSn(boardSn)`（@since 26.1.0，需 ohos.permission.ACCESS_BOARD_INFO），头文件 `interfaces/kits/syscap/include/boardinfo.h`，导出约束为该目录符号清单文件（version_script 指向见 `interfaces/kits/syscap/BUILD.gn`） |
 | 数据类型 | 全部C函数；syscap SystemCapability.Startup.SystemInfo |
 | 获取方式 | 直接调用（链接 `interfaces/kits/syscap` 构建的应用C API动态库） |
@@ -1045,8 +1045,8 @@
 
 | 子维度 | 内容 |
 |---|---|
-| 头文件与目标库 | NAPI（`interfaces/kits/jskits/BUILD.gn`）：deviceinfo / systemparameter / systemparameterenhance / boardinfo 四个so，安装于module目录；CJ FFI（`interfaces/kits/cj`，导出约束 `interfaces/kits/cj/libcj_startup_init_ffi.map` 的Ffi*符号）；Taihe（`interfaces/taihe`：boardInfo/deviceInfo/syscap/systemParameterEnhance四组idl+src）；syscap_ts（`interfaces/kits/syscap_ts`） |
-| 关键方法 | systemparameter：get/set/wait/watch参数四原语；deviceinfo：设备信息getter族（JS侧serial/udid/odid/diskSN等，实现调AclGet*）；systemparameterenhance：增强参数接口（src_enhance）；boardinfo：板级信息（cpu/board/bios族，调AclGet*） |
+| 头文件与目标库 | NAPI（`interfaces/kits/jskits/BUILD.gn`）：deviceinfo / systemparameterenhance / boardinfo 与已废弃的 systemparameter 四个so，安装于module目录；CJ FFI（`interfaces/kits/cj`，导出约束 `interfaces/kits/cj/libcj_startup_init_ffi.map` 的Ffi*符号）；Taihe（`interfaces/taihe`：boardInfo/deviceInfo/syscap/systemParameterEnhance四组idl+src）；syscap_ts（`interfaces/kits/syscap_ts`） |
+| 关键方法 | systemparameter（已废弃：跨仓 d.ts @ohos.systemparameter.d.ts 标注 deprecated since 9、useinstead @ohos.systemParameterEnhance、systemapi Hide this for inner system use；本仓仍构建 so 供存量兼容，新代码勿用）：get/set/wait/watch参数四原语；deviceinfo：设备信息getter族（JS侧serial/udid/odid/diskSN等，实现调AclGet*）；systemparameterenhance：增强参数接口（src_enhance）；boardinfo：板级信息（cpu/board/bios族，调AclGet*） |
 | 数据类型 | napi_value桥接；ArkTS侧接口由跨仓d.ts定义（interface/sdk_c，登记归属） |
 | 获取方式 | 应用import对应@ohos模块 |
 

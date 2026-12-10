@@ -61,12 +61,13 @@ SA ID 常量 PARAM_WATCHER_DISTRIBUTED_SERVICE_ID / SYSPARAM_DEVICE_SERVICE_ID �
 |---|---|---|---|---|
 | `interfaces/kits/syscap/include/deviceinfo.h`（应用C API库，导出符号以 kits/syscap 符号清单文件（由 `interfaces/kits/syscap/BUILD.gn` 指向）为界） | Basic Services Kit（d.ts在跨仓 interface/sdk_c，登记归属） | SystemCapability.Startup.SystemInfo | 公共API | C API 设备信息与系统能力 |
 | `interfaces/kits/syscap/include/` 下 syscap 头文件（canIUse / OH_IsApiVersionGreaterOrEqual） | 同上 | 同上 | 公共API | C API 设备信息与系统能力 |
+| `interfaces/kits/syscap/include/boardinfo.h`（OH_BoardInfo_GetCpuId / OH_BoardInfo_GetBoardSn，导出约束见 `interfaces/kits/syscap/BUILD.gn` 的符号清单指向） | Basic Services Kit（d.ts在跨仓，登记归属） | SystemCapability.Startup.SystemInfo | 公共API | C API 设备信息与系统能力 |
 
 ### 4. NAPI / ArkTS / CJ / Taihe
 
 | 产物（BUILD.gn目标） | 源码位置 | 对应语言面 | 条目 |
 |---|---|---|---|
-| deviceinfo / systemparameter / systemparameterenhance / boardinfo（napi so，安装至 module 目录） | `interfaces/kits/jskits/src`、`interfaces/kits/jskits/src_enhance` | ArkTS（d.ts在跨仓） | NAPI / ArkTS / CJ / Taihe kits |
+| deviceinfo / systemparameterenhance / boardinfo（napi so，安装至 module 目录；systemparameter 已废弃，见对应条目标注） | `interfaces/kits/jskits/src`、`interfaces/kits/jskits/src_enhance` | ArkTS（d.ts在跨仓） | NAPI / ArkTS / CJ / Taihe kits |
 | CJ FFI（libcj_startup_init_ffi.map 约束导出 Ffi* 符号） | `interfaces/kits/cj/src_deviceinfo`、`interfaces/kits/cj/src_enhance` | Cangjie | NAPI / ArkTS / CJ / Taihe kits |
 | syscap_ts | `interfaces/kits/syscap_ts` | ArkTS syscap | NAPI / ArkTS / CJ / Taihe kits |
 | boardInfo / deviceInfo / syscap / systemParameterEnhance（taihe idl） | `interfaces/taihe` | Taihe框架 | NAPI / ArkTS / CJ / Taihe kits |
