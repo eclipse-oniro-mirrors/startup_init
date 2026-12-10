@@ -409,13 +409,13 @@ static void FuzzAddTrieNode(const uint8_t *data, size_t size)
     }
 }
 
-static void ApsnCaseNoInit()
+static void ApsnCaseNoInit(ParamAuditData &audit)
 {
     WorkSpace *ws = AllocBareWorkSpace("fuzz_apsn_noinit");
     if (ws == nullptr) {
         return;
     }
-    ParamAuditData audit = {};
+    audit = {};
     audit.name = "test.sec";
     audit.dacData.uid = DAC_DEFAULT_USER;
     audit.dacData.gid = DAC_DEFAULT_GROUP;
@@ -426,13 +426,13 @@ static void ApsnCaseNoInit()
     FreeLocalWS(ws);
 }
 
-static void ApsnCaseNoMember()
+static void ApsnCaseNoMember(ParamAuditData &audit)
 {
     WorkSpace *ws = CreateLocalWS("fuzz_apsn_nomember", LOCAL_AREA_SIZE);
     if (ws == nullptr) {
         return;
     }
-    ParamAuditData audit = {};
+    audit = {};
     audit.name = "test.sec";
     audit.dacData.uid = TEST_UID_SYSTEM;
     audit.dacData.gid = TEST_UID_SYSTEM;
@@ -443,13 +443,13 @@ static void ApsnCaseNoMember()
     FreeLocalWS(ws);
 }
 
-static void ApsnCaseWithMember()
+static void ApsnCaseWithMember(ParamAuditData &audit)
 {
     WorkSpace *ws = CreateLocalWS("fuzz_apsn_member", LOCAL_AREA_SIZE);
     if (ws == nullptr) {
         return;
     }
-    ParamAuditData audit = {};
+    audit = {};
     audit.name = "test.sec";
     audit.dacData.uid = DAC_DEFAULT_USER;
     audit.dacData.gid = DAC_DEFAULT_GROUP;
@@ -465,6 +465,7 @@ static void FuzzAddParamSecurityNode(const uint8_t *data, size_t size)
 {
     uint8_t scenario = (size > 0) ? data[0] % ADD_PARAM_SECURITY_SCN_COUNT : 0;
     TraceScn(FUNC_ADD_PARAM_SECURITY_NODE, scenario);
+    ParamAuditData &audit = {};
     switch (scenario) {
         case APSN_SCN_NULL_AUDIT: {
             WorkSpace *ws = CreateLocalWS("fuzz_apsn_valid", LOCAL_AREA_SIZE);
@@ -475,13 +476,13 @@ static void FuzzAddParamSecurityNode(const uint8_t *data, size_t size)
             break;
         }
         case APSN_SCN_NO_INIT:
-            ApsnCaseNoInit();
+            ApsnCaseNoInit(audit);
             break;
         case APSN_SCN_NO_MEMBER:
-            ApsnCaseNoMember();
+            ApsnCaseNoMember(audit);
             break;
         case APSN_SCN_WITH_MEMBER:
-            ApsnCaseWithMember();
+            ApsnCaseWithMember(audit);
             break;
         default:
             break;
