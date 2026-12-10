@@ -109,6 +109,7 @@ cast_engine_service:x:5526:
 powermgr:x:5528:
 sharing_service:x:5529:
 samgr:x:5555:
+dcas_service:x:6300:
 update:x:6666:
 charger:x:6667:
 sensor:x:6688:
