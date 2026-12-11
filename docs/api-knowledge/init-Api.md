@@ -745,7 +745,7 @@
 | 子维度 | 内容 |
 |---|---|
 | 上游依赖 | hookmgr/modulemgr（机制见 [../knowledge/init-Technology.md](../knowledge/init-Technology.md) 插件与钩子机制一节） |
-| 下游影响 | `services/modules` 全部插件（bootchart/bootevent/reboot/seccomp/selinux/sysevent/trace/udid/encaps/crashhandler/init_hook/module_update）；其中部分插件代码归属非 init 责任田（依内网责任田归属梳理）：seccomp/encaps→程序访问控制、module_update→升级服务 |
+| 下游影响 | `services/modules` 全部插件（bootchart/bootevent/reboot/seccomp/selinux/sysevent/trace/udid/encaps/crashhandler/init_hook/module_update）；其中部分插件代码归属非 init 责任田（依责任田归属梳理）：seccomp/encaps→程序访问控制、module_update→升级服务 |
 | 平级关联 | begetctl modulectl可运行时装卸插件 |
 
 ### 代码与符号
@@ -763,7 +763,7 @@
 
 | 子维度 | 内容 |
 |---|---|
-| 头文件与目标库 | 主头 `interfaces/innerkits/include/fs_manager/fs_manager.h`（libfsmanager_static，`interfaces/innerkits/fs_manager/BUILD.gn`）；子库：`interfaces/innerkits/fs_manager/libfs_dm/include/fs_dm.h`、`interfaces/innerkits/fs_manager/libfs_hvb/include/fs_hvb.h`、`interfaces/innerkits/fs_manager/dm_verity/include/dm_verity.h`、`interfaces/innerkits/fs_manager/switch_root/include/switch_root.h`、`interfaces/innerkits/fs_manager/erofs_overlay/include/dm_merge_overlay.h` 等；责任田归属（依内网责任田归属梳理）：libfs_hvb 与 dm_verity 归 **hisi安全** 责任田（init 仓承载、代码由其维护），libfs_dm 归**启动（init）** 责任田（本仓），fs_manager 主库及 switch_root/erofs_overlay 归本仓 |
+| 头文件与目标库 | 主头 `interfaces/innerkits/include/fs_manager/fs_manager.h`（libfsmanager_static，`interfaces/innerkits/fs_manager/BUILD.gn`）；子库：`interfaces/innerkits/fs_manager/libfs_dm/include/fs_dm.h`、`interfaces/innerkits/fs_manager/libfs_hvb/include/fs_hvb.h`、`interfaces/innerkits/fs_manager/dm_verity/include/dm_verity.h`、`interfaces/innerkits/fs_manager/switch_root/include/switch_root.h`、`interfaces/innerkits/fs_manager/erofs_overlay/include/dm_merge_overlay.h` 等；责任田归属（依责任田归属梳理）：libfs_hvb 与 dm_verity 归 **hisi安全** 责任田（init 仓承载、代码由其维护），libfs_dm 归**启动（init）** 责任田（本仓），fs_manager 主库及 switch_root/erofs_overlay 归本仓 |
 | 关键方法 | 主：`LoadFstabFromCommandLine`（从bootargs解析fstab）、`MountAllWithFstabFile(fstabFile, required)`、`FindFstabItemForMountPoint(fstab, mp)`、`DoFormat(devPath, fsType)`、`GetBootSlots`；libfs_dm：`FsDmInitDmDev`、`FsDmCreateDevice`、`FsDmRemoveDevice`、`FsDmCreateLinearDevice`、`LoadDmDeviceTable`、`ActiveDmDevice`；libfs_hvb：`FsHvbInit`、`FsHvbSetupHashtree(fsItem)`、`FsHvbFinal`、`FsHvbGetOps`、`FsHvbGetValueFromCmdLine`、`VerifyExtHvbImage`；dm_verity：`HvbDmVerityinit(fstab)`、`HvbDmVeritySetUp(fsItem)`；switch_root：`SwitchRoot(newRoot)` |
 | 数据类型 | Fstab/FstabItem（挂载表条目）；FS_MANAGER_* 挂载标志（CHECK/WAIT/REQUIRED/NOFAIL/HVB/PROJQUOTA/CASEFOLD/COMPRESSION/DEDUP/FORMATTABLE）；MountStatus/SlotStatus/SlotInfo/VabMountInfo/MountResult |
 | 获取方式 | 直接调用（init挂载流程与升级子系统复用） |
@@ -840,7 +840,7 @@
 |---|---|
 | 上游依赖 | libseccomp/bpf；策略基线 `services/modules/seccomp/seccomp_policy` |
 | 下游影响 | 进程syscall边界；加严可致SIGSYS杀进程（[../knowledge/init-Technology.md](../knowledge/init-Technology.md) Seccomp策略机制一节） |
-| 平级关联 | appspawn/nwebspawn的spawn侧策略与其进程内APP策略分层；策略文件看护：`services/modules/seccomp/seccomp_policy` 为全部原生服务与应用的 syscall 基线（AGENTS 约束：勿随意修改），变更经该责任田评审并知会受影响服务方；seccomp 插件代码归属**程序访问控制**责任田（责任领域：文件及目录动态访问控制；init 仓承载、代码由该责任田维护——依内网责任田归属梳理） |
+| 平级关联 | appspawn/nwebspawn的spawn侧策略与其进程内APP策略分层；策略文件看护：`services/modules/seccomp/seccomp_policy` 为全部原生服务与应用的 syscall 基线（AGENTS 约束：勿随意修改），变更经该责任田评审并知会受影响服务方；seccomp 插件代码归属**程序访问控制**责任田（责任领域：文件及目录动态访问控制；init 仓承载、代码由该责任田维护——依责任田归属梳理） |
 
 ### 代码与符号
 
