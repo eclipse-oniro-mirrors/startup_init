@@ -121,7 +121,7 @@ static int MyParamPostLoad(const HOOK_INFO *info, void *ctx)
 | 需求描述 | 新系统服务需收敛syscall攻击面，接入系统seccomp基线或独立策略。SDD设计先确定：进程类别（SYSTEM_SA/SYSTEM_OTHERS/APP/INDIVIDUAL）、策略名（独立策略必须与服务名一致）、设置时机（setuid前） |
 | 涉及API | [API实体知识](init-Api.md) seccomp 策略加载（libseccomp）→ SetSeccompPolicyWithName / IsEnableSeccomp；策略文件 `services/modules/seccomp/seccomp_policy` |
 | 用法骨架 | 进程初始化早期（SetPerms流程中、setuid之前）调用SetSeccompPolicyWithName→确认返回true→继续业务 |
-| 约束检查点 | **必须在setuid前设置**（顺序错误=安全回归，见 [../knowledge/coding-standards.md](../knowledge/coding-standards.md)）；INDIVIDUAL型filtername==服务名；策略文件变更需经安全评审（blocklist加严可致SIGSYS杀进程）；勿手改生成的lib*_filter.z.so；策略文件为全部原生服务的 syscall 基线（变更需安全评审并知会受影响服务方）；seccomp 插件由本仓责任田看护 |
+| 约束检查点 | **必须在setuid前设置**（顺序错误=安全回归，见 [../knowledge/coding-standards.md](../knowledge/coding-standards.md)）；INDIVIDUAL型filtername==服务名；策略文件变更需经安全评审（blocklist加严可致SIGSYS杀进程）；勿手改生成的lib*_filter.z.so；策略文件为全部原生服务的 syscall 基线（变更经对应责任田评审并知会受影响服务方）；seccomp 插件归**程序访问控制**责任田看护（init 仓承载，依内网责任田归属梳理） |
 | 常见错误 | exec后再设置→根因：子进程已换栈→正确做法：孵化器/进程main早期；策略名与进程名不一致→加载失败返回false |
 
 ```cpp
