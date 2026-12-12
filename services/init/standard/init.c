@@ -447,8 +447,11 @@ static void SetInitPriority()
 
 static void PostInitTriggers(void)
 {
+    PostHookTrigger(INIT_PRE_PRE_INIT_TRIGGER);
     PostTrigger(EVENT_TRIGGER_BOOT, "pre-init", strlen("pre-init"));
+    PostHookTrigger(INIT_POST_PRE_INIT_TRIGGER);
     PostTrigger(EVENT_TRIGGER_BOOT, "init", strlen("init"));
+    PostHookTrigger(INIT_POST_INIT_TRIGGER);
     TriggerServices(START_MODE_BOOT);
     PostTrigger(EVENT_TRIGGER_BOOT, "post-init", strlen("post-init"));
     TriggerServices(START_MODE_NORMAL);
