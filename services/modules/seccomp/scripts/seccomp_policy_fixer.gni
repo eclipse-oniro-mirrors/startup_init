@@ -41,6 +41,11 @@ template("ohos_prebuilt_seccomp") {
 
     action(_syscall_to_nr_arm_name) {
       script = "${clang_base_path}/bin/clang"
+      inputs = [
+        "//base/startup/init/services/modules/seccomp/gen_syscall_name_nrs.c",
+        "//third_party/musl/arch/arm/bits/syscall.h.in",
+      ]
+
       output_dir =
           target_gen_dir + "/${_seccomp_filter_target}/libsyscall_to_nr_arm"
       args = [
@@ -50,6 +55,8 @@ template("ohos_prebuilt_seccomp") {
         "-I",
         rebase_path(
             "//kernel/linux/patches/${linux_kernel_version}/prebuilts/usr/include"),
+        "-include",
+        rebase_path("//third_party/musl/arch/arm/bits/syscall.h.in"),
         "-dD",
         "-E",
         "-Wall",
@@ -65,6 +72,11 @@ template("ohos_prebuilt_seccomp") {
 
     action(_syscall_to_nr_arm64_name) {
       script = "${clang_base_path}/bin/clang"
+      inputs = [
+        "//base/startup/init/services/modules/seccomp/gen_syscall_name_nrs.c",
+        "//third_party/musl/arch/aarch64/bits/syscall.h.in",
+      ]
+
       output_dir =
           target_gen_dir + "/${_seccomp_filter_target}/libsyscall_to_nr_arm64"
       args = [
@@ -74,6 +86,8 @@ template("ohos_prebuilt_seccomp") {
         "-I",
         rebase_path(
             "//kernel/linux/patches/${linux_kernel_version}/prebuilts/usr/include"),
+        "-include",
+        rebase_path("//third_party/musl/arch/aarch64/bits/syscall.h.in"),
         "-dD",
         "-E",
         "-Wall",
@@ -88,6 +102,11 @@ template("ohos_prebuilt_seccomp") {
     }
     action(_syscall_to_nr_riscv64_name) {
       script = "${clang_base_path}/bin/clang"
+      inputs = [
+        "//base/startup/init/services/modules/seccomp/gen_syscall_name_nrs.c",
+        "//third_party/musl/arch/riscv64/bits/syscall.h.in",
+      ]
+
       output_dir =
           target_gen_dir + "/${_seccomp_filter_target}/libsyscall_to_nr_riscv64"
       args = [
@@ -97,6 +116,8 @@ template("ohos_prebuilt_seccomp") {
         "-I",
         rebase_path(
             "//kernel/linux/patches/${linux_kernel_version}/prebuilts/usr/include"),
+        "-include",
+        rebase_path("//third_party/musl/arch/riscv64/bits/syscall.h.in"),
         "-dD",
         "-E",
         "-Wall",
@@ -110,6 +131,11 @@ template("ohos_prebuilt_seccomp") {
     }
     action(_syscall_to_nr_x86_64_name) {
       script = "${clang_base_path}/bin/clang"
+      inputs = [
+        "//base/startup/init/services/modules/seccomp/gen_syscall_name_nrs.c",
+        "//third_party/musl/arch/x86_64/bits/syscall.h.in",
+      ]
+
       output_dir =
           target_gen_dir + "/${_seccomp_filter_target}/libsyscall_to_nr_x86_64"
       args = [
@@ -119,6 +145,8 @@ template("ohos_prebuilt_seccomp") {
         "-I",
         rebase_path(
             "//kernel/linux/patches/${linux_kernel_version}/prebuilts/usr/include"),
+        "-include",
+        rebase_path("//third_party/musl/arch/x86_64/bits/syscall.h.in"),
         "-dD",
         "-E",
         "-Wall",
