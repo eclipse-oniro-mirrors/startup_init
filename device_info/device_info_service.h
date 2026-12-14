@@ -60,6 +60,8 @@ public:
     static constexpr int ERR_FAIL = -1;
 protected:
     bool CheckPermission(const std::string &permission);
+    void OnAddSystemAbility(int32_t systemAbilityId, const std::string& deviceId) override;
+    void OnRemoveSystemAbility(int32_t systemAbilityId, const std::string& deviceId) override;
     void OnStart(void) override;
     void OnStop(void) override;
     int Dump(int fd, const std::vector<std::u16string>& args) override;

@@ -85,6 +85,12 @@ if (!defined(ohos_lite)) {
     # CUSTOM_SANDBOX-gated). Do NOT tie it to init_feature_custom_sandbox — doing
     # so would silently break non-PC permission checks.
     if (defined(global_parts_info) &&
+        (defined(global_parts_info.resourceschedule_memmgr) ||
+         defined(global_parts_info.resourceschedule_memmgr_override))) {
+      external_deps += [ "memmgr:memmgrclient" ]
+      defines += [ "INIT_SUPPORT_MEMMGR" ]
+    }
+    if (defined(global_parts_info) &&
         defined(global_parts_info.security_access_token)) {
         external_deps += [ "access_token:libaccesstoken_sdk" ]
         defines += [ "INIT_SUPPORT_ACCESS_TOKEN" ]

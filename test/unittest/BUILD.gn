@@ -509,6 +509,12 @@ ohos_unittest("init_unittest") {
     ]
     deps += [ "//base/startup/init/interfaces/innerkits:deviceinfo_proxy" ]
     if (defined(global_parts_info) &&
+        (defined(global_parts_info.resourceschedule_memmgr) ||
+         defined(global_parts_info.resourceschedule_memmgr_override))) {
+      external_deps += [ "memmgr:memmgrclient" ]
+      defines += [ "INIT_SUPPORT_MEMMGR" ]
+    }
+    if (defined(global_parts_info) &&
         defined(global_parts_info.security_access_token)) {
       external_deps += [ "access_token:libaccesstoken_sdk" ]
       defines += [ "INIT_SUPPORT_ACCESS_TOKEN" ]
