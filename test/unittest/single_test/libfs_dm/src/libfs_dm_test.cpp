@@ -29,6 +29,8 @@ using namespace testing::ext;
 #ifdef __cplusplus
 #if __cplusplus
 static int g_socketFd = -1;
+static int g_targetClosed = 0;
+static int g_negCloseCount = 0;
 extern "C"
 {
 #endif
@@ -566,6 +568,93 @@ HWTEST_F(LibFsDmTest, FsDmInitDmDev_006, TestSize.Level0)
     char devpath[PATH_MAX] = "devpath";
     int ret = FsDmInitDmDev(devpath, true);
     EXPECT_EQ(ret, 0);
+}
+
+HWTEST_F(LibFsDmTest, FsDmInitDmDev_007, TestSize.Level0)
+{
+    CloseFunc closeFunc = [](int fd) -> int {
+        if (fd == FD_ID) {
+            g_targetClosed = 1;
+        }
+        if (fd < 0) {
+            g_negCloseCount++;
+        }
+        return 0;
+    };
+    CallocFunc callocFunc = [](size_t, size_t) -> void* {
+        return nullptr;
+    };
+    g_socketFd = FD_ID;
+    g_targetClosed = 0;
+    g_negCloseCount = 0;
+    UpdateCloseFunc(closeFunc);
+    UpdateCallocFunc(callocFunc);
+    char devpath[PATH_MAX] = "devpath";
+    int ret = FsDmInitDmDev(devpath, true);
+    EXPECT_EQ(ret, -1);
+    EXPECT_EQ(g_targetClosed, 1);
+    EXPECT_EQ(g_negCloseCount, 0);
+    UpdateCallocFunc(nullptr);
+    UpdateCloseFunc(nullptr);
+    g_socketFd = -1;
+    g_targetClosed = 0;
+    g_negCloseCount = 0;
+}
+
+HWTEST_F(LibFsDmTest, FsDmInitDmDev_008, TestSize.Level0)
+{
+    CloseFunc closeFunc = [](int fd) -> int {
+        if (fd == FD_ID) {
+            g_targetClosed = 1;
+        }
+        if (fd < 0) {
+            g_negCloseCount++;
+        }
+        return 0;
+    };
+    StrdupFunc strdupFunc = [](const char*) -> char* {
+        return nullptr;
+    };
+    g_socketFd = FD_ID;
+    g_targetClosed = 0;
+    g_negCloseCount = 0;
+    UpdateCloseFunc(closeFunc);
+    UpdateStrdupFunc(strdupFunc);
+    char devpath[PATH_MAX] = "devpath";
+    int ret = FsDmInitDmDev(devpath, true);
+    EXPECT_EQ(ret, -1);
+    EXPECT_EQ(g_targetClosed, 1);
+    EXPECT_EQ(g_negCloseCount, 0);
+    UpdateStrdupFunc(nullptr);
+    UpdateCloseFunc(nullptr);
+    g_socketFd = -1;
+    g_targetClosed = 0;
+    g_negCloseCount = 0;
+}
+
+HWTEST_F(LibFsDmTest, FsDmInitDmDev_009, TestSize.Level0)
+{
+    CloseFunc closeFunc = [](int fd) -> int {
+        if (fd == FD_ID) {
+            g_targetClosed = 1;
+        }
+        if (fd < 0) {
+            g_negCloseCount++;
+        }
+        return 0;
+    };
+    g_socketFd = -1;
+    g_targetClosed = 0;
+    g_negCloseCount = 0;
+    UpdateCloseFunc(closeFunc);
+    char devpath[PATH_MAX] = "devpath";
+    int ret = FsDmInitDmDev(devpath, false);
+    EXPECT_EQ(ret, 0);
+    EXPECT_EQ(g_targetClosed, 0);
+    EXPECT_EQ(g_negCloseCount, 0);
+    UpdateCloseFunc(nullptr);
+    g_targetClosed = 0;
+    g_negCloseCount = 0;
 }
 
 HWTEST_F(LibFsDmTest, FsDmRemoveDevice_001, TestSize.Level0)

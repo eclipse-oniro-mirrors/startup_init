@@ -288,6 +288,9 @@ int FsDmInitDmDev(char *devPath, bool useSocket)
     char **devices = (char **)calloc(1, sizeof(char *));
     if (devices == NULL) {
         BEGET_LOGE("Failed calloc err=%d", errno);
+        if (ueventSockFd >= 0) {
+            close(ueventSockFd);
+        }
         return -1;
     }
 
@@ -295,6 +298,9 @@ int FsDmInitDmDev(char *devPath, bool useSocket)
     if (devices[0] == NULL) {
         BEGET_LOGE("failed strdup devPath");
         free(devices);
+        if (ueventSockFd >= 0) {
+            close(ueventSockFd);
+        }
         return -1;
     }
     BEGET_LOGI("FsDmInitDmDev dmDevPath %s devices %s", &dmDevPath[0], devices[0]);
@@ -302,7 +308,9 @@ int FsDmInitDmDev(char *devPath, bool useSocket)
     free(devices[0]);
     free(devices);
 
-    close(ueventSockFd);
+    if (ueventSockFd >= 0) {
+        close(ueventSockFd);
+    }
 
     return 0;
 }
