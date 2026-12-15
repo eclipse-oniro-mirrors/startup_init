@@ -89,6 +89,7 @@ ohos_unittest("init_unittest") {
     ldflags += [
       "-Wl,--wrap=__lstat_time64",
       "-Wl,--wrap=__fstatat_time64",
+      "-Wl,--wrap=__stat_time64",
     ]
   }
   module_out_path = "init/init"
@@ -635,6 +636,7 @@ ohos_unittest("init_remount_innerkits_unittest") {
     ldflags += [
       "-Wl,--wrap=__lstat_time64",
       "-Wl,--wrap=__fstatat_time64",
+      "-Wl,--wrap=__stat_time64",
     ]
   }
 
@@ -959,6 +961,13 @@ ohos_unittest("init_remount_unittest") {
     "-Wl,--wrap=strncpy_s",
     "-Wl,--wrap=snprintf_s",
   ]
+
+  if (target_cpu == "arm") {
+    ldflags += [
+      "-Wl,--wrap=__stat_time64",
+      "-Wl,--wrap=__lstat_time64",
+    ]
+  }
 
   deps = [
     "//base/startup/init/interfaces/innerkits:libbegetutil",

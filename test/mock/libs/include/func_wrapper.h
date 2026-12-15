@@ -217,6 +217,8 @@ int RealSetFileCryptPolicy(const char *dir) __asm__("__real_SetFileCryptPolicy")
 #ifdef __arm__
 int RealLstatTime64(const char *pathname,
     struct stat *buf) __asm__("__real___lstat_time64");
+int RealStatTime64(const char *pathname,
+    struct stat *buf) __asm__("__real___stat_time64");
 int RealFstatatTime64(int dirfd, const char *pathname,
     struct stat *buf, int flags) __asm__("__real___fstatat_time64");
 #endif
