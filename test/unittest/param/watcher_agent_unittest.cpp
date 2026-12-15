@@ -14,6 +14,8 @@
  */
 #include <gtest/gtest.h>
 
+#include <queue>
+
 #include "if_system_ability_manager.h"
 #include "init_param.h"
 #include "iservice_registry.h"
@@ -49,6 +51,117 @@ static void TestWatcherCallBack(const char *key, const ServiceInfo *status)
 }
 
 using WatcherManagerPtr = WatcherManager *;
+
+// Stub with scriptable per-method return sequences, used to inject IPC failures
+// and verify that a failed subscribe keeps the existing agent and subscriptions.
+class TestWatcherManagerStub : public WatcherManagerStub {
+public:
+    TestWatcherManagerStub() = default;
+    ~TestWatcherManagerStub() override = default;
+
+    int32_t AddRemoteWatcher(uint32_t id, uint32_t &watcherId, const sptr<IWatcher> &watcher) override
+    {
+        (void)id;
+        (void)watcher;
+        addRemoteWatcherCount_++;
+        int32_t ret = PopResult(addRemoteWatcherResults_);
+        if (ret != 0) {
+            // keep the out watcherId untouched on failure, same as real IPC stub
+            return ret;
+        }
+        if (addRemoteWatcherIds_.empty()) {
+            watcherId = nextWatcherId_++;
+        } else {
+            watcherId = addRemoteWatcherIds_.front();
+            addRemoteWatcherIds_.pop();
+        }
+        return ret;
+    }
+
+    int32_t DelRemoteWatcher(uint32_t remoteWatcherId) override
+    {
+        (void)remoteWatcherId;
+        return 0;
+    }
+
+    int32_t AddWatcher(const std::string &keyPrefix, uint32_t remoteWatcherId) override
+    {
+        (void)keyPrefix;
+        (void)remoteWatcherId;
+        addWatcherCount_++;
+        return PopResult(addWatcherResults_);
+    }
+
+    int32_t DelWatcher(const std::string &keyPrefix, uint32_t remoteWatcherId) override
+    {
+        (void)keyPrefix;
+        (void)remoteWatcherId;
+        return 0;
+    }
+
+    int32_t RefreshWatcher(const std::string &keyPrefix, uint32_t remoteWatcherId) override
+    {
+        (void)keyPrefix;
+        (void)remoteWatcherId;
+        refreshWatcherCount_++;
+        return PopResult(refreshWatcherResults_);
+    }
+
+    int32_t AddWatcherInImage(const std::string &keyPrefix, uint32_t remoteWatcherId) override
+    {
+        (void)keyPrefix;
+        (void)remoteWatcherId;
+        addWatcherInImageCount_++;
+        return PopResult(addWatcherInImageResults_);
+    }
+
+    static int32_t PopResult(std::queue<int32_t> &results)
+    {
+        if (results.empty()) {
+            return 0;
+        }
+        int32_t ret = results.front();
+        results.pop();
+        return ret;
+    }
+
+    uint32_t nextWatcherId_ = 1;
+    uint32_t addRemoteWatcherCount_ = 0;
+    uint32_t addWatcherCount_ = 0;
+    uint32_t refreshWatcherCount_ = 0;
+    uint32_t addWatcherInImageCount_ = 0;
+    std::queue<int32_t> addRemoteWatcherResults_ {};
+    std::queue<uint32_t> addRemoteWatcherIds_ {};
+    std::queue<int32_t> addWatcherResults_ {};
+    std::queue<int32_t> refreshWatcherResults_ {};
+    std::queue<int32_t> addWatcherInImageResults_ {};
+};
+
+// Inject a scriptable IWatcherManager stub into WatcherManagerKits so the
+// AddWatcher/RefreshWatcher IPC results can be controlled per call.
+// Caller is responsible for calling RestoreService when done.
+static sptr<TestWatcherManagerStub> InjectWatcherManagerStub(void)
+{
+    WatcherManagerKits &instance = OHOS::init_param::WatcherManagerKits::GetInstance();
+    // reset agent cache and installed watchers so each case starts clean
+    instance.watcherManager_ = nullptr;
+    instance.remoteWatcherId_ = 0;
+    instance.remoteWatcher_ = nullptr;
+    instance.watchers_.clear();
+    sptr<TestWatcherManagerStub> stub = new TestWatcherManagerStub();
+    instance.watcherManager_ = stub;
+    return stub;
+}
+
+static void RestoreService(void)
+{
+    WatcherManagerKits &instance = OHOS::init_param::WatcherManagerKits::GetInstance();
+    instance.watcherManager_ = nullptr;
+    instance.remoteWatcherId_ = 0;
+    instance.remoteWatcher_ = nullptr;
+    instance.watchers_.clear();
+}
+
 class WatcherAgentUnitTest : public ::testing::Test {
 public:
     WatcherAgentUnitTest() {}
@@ -323,4 +436,122 @@ HWTEST_F(WatcherAgentUnitTest, Init_TestWatcherProxy_001, TestSize.Level0)
 {
     WatcherAgentUnitTest test;
     test.TestWatcherProxy();
+}
+
+// AddWatcher failure must keep the existing agent and other subscriptions intact.
+// The failure may be unrelated to the agent itself (eg. permission denied on the
+// new keyPrefix); destroying the agent would silently clear the subscriptions of
+// all other keyPrefixes held by this process and they would never be re-added.
+HWTEST_F(WatcherAgentUnitTest, Init_TestAddWatcherFailKeepAgent_001, TestSize.Level0)
+{
+    sptr<TestWatcherManagerStub> stub = InjectWatcherManagerStub();
+    ASSERT_NE(stub, nullptr);
+    WatcherManagerKits &instance = WatcherManagerKits::GetInstance();
+    // subscribe A successfully
+    int ret = SystemWatchParameter("test.permission.watcher.keeping.a", TestParameterChange,
+        reinterpret_cast<void *>(1));
+    EXPECT_EQ(ret, 0);
+    EXPECT_EQ(stub->addWatcherCount_, 1u);
+    EXPECT_GT(instance.remoteWatcherId_, 0u);
+    sptr<Watcher> agentBefore = instance.remoteWatcher_;
+    uint32_t idBefore = instance.remoteWatcherId_;
+    EXPECT_NE(agentBefore, nullptr);
+    EXPECT_EQ(instance.watchers_.find("test.permission.watcher.keeping.a") != instance.watchers_.end(),
+        true);
+
+    // subscribe B but the server rejects it (eg. permission denied for B)
+    stub->addWatcherResults_.push(-1);
+    ret = SystemWatchParameter("test.permission.watcher.keeping.b", TestParameterChange,
+        reinterpret_cast<void *>(2));
+    EXPECT_EQ(ret, -1);
+    // failure must NOT touch the agent: same agent, single AddWatcher attempt,
+    // and B must not be cached locally
+    EXPECT_EQ(stub->addWatcherCount_, 2u); // 2 means original for A + single attempt for B
+    EXPECT_EQ(stub->addRemoteWatcherCount_, 1u); // 1 means agent was never re-registered
+    EXPECT_EQ(instance.remoteWatcher_, agentBefore); // agent stub object kept alive
+    EXPECT_EQ(instance.remoteWatcherId_, idBefore);
+    EXPECT_EQ(instance.watchers_.find("test.permission.watcher.keeping.b") != instance.watchers_.end(),
+        false);
+    // A subscription is still cached locally and its agent still alive
+    EXPECT_EQ(instance.watchers_.find("test.permission.watcher.keeping.a") != instance.watchers_.end(),
+        true);
+    RestoreService();
+}
+
+// RefreshWatcher failure (second registration of an existing keyPrefix) must also
+// keep the agent: the agent may serve other subscriptions.
+HWTEST_F(WatcherAgentUnitTest, Init_TestRefreshWatcherFailKeepAgent_001, TestSize.Level0)
+{
+    sptr<TestWatcherManagerStub> stub = InjectWatcherManagerStub();
+    ASSERT_NE(stub, nullptr);
+    WatcherManagerKits &instance = WatcherManagerKits::GetInstance();
+    // subscribe successfully
+    int ret = SystemWatchParameter("test.permission.watcher.keeping.c", TestParameterChange,
+        reinterpret_cast<void *>(1));
+    EXPECT_EQ(ret, 0);
+    sptr<Watcher> agentBefore = instance.remoteWatcher_;
+    uint32_t idBefore = instance.remoteWatcherId_;
+    EXPECT_NE(agentBefore, nullptr);
+    // second registration of the same keyPrefix hits RefreshWatcher; make it fail
+    stub->refreshWatcherResults_.push(-1);
+    ret = SystemWatchParameter("test.permission.watcher.keeping.c", TestParameterChange,
+        reinterpret_cast<void *>(2));
+    EXPECT_EQ(ret, -1);
+    EXPECT_EQ(stub->refreshWatcherCount_, 1u); // 1 means single attempt, no retry
+    EXPECT_EQ(stub->addRemoteWatcherCount_, 1u); // agent never re-registered
+    EXPECT_EQ(instance.remoteWatcher_, agentBefore);
+    EXPECT_EQ(instance.remoteWatcherId_, idBefore);
+    RestoreService();
+}
+
+// AddWatcherInImage failure must keep the agent and previously cached subscribers.
+HWTEST_F(WatcherAgentUnitTest, Init_TestAddWatcherInImageFailKeepAgent_001, TestSize.Level0)
+{
+    sptr<TestWatcherManagerStub> stub = InjectWatcherManagerStub();
+    ASSERT_NE(stub, nullptr);
+    WatcherManagerKits &instance = WatcherManagerKits::GetInstance();
+    stub->addWatcherInImageResults_.push(-1);
+    int ret = SystemWatchParameterInImage("test.permission.watcher.keeping.d", TestParameterChange,
+        reinterpret_cast<void *>(1));
+    EXPECT_EQ(ret, -1);
+    EXPECT_EQ(stub->addWatcherInImageCount_, 1u); // 1 means single attempt, no retry
+    EXPECT_EQ(stub->addRemoteWatcherCount_, 1u); // agent registered once and never re-registered
+    EXPECT_EQ(instance.watchers_.find("test.permission.watcher.keeping.d") != instance.watchers_.end(),
+        false);
+    EXPECT_NE(instance.remoteWatcher_, nullptr); // agent kept for other subscriptions
+    RestoreService();
+}
+
+// GetRemoteWatcherLocked: repeated calls register the remote agent only once;
+// AddRemoteWatcher failure returns 0 and recovery works after cache reset
+HWTEST_F(WatcherAgentUnitTest, Init_TestGetRemoteWatcherLockedRepeat_001, TestSize.Level0)
+{
+    sptr<TestWatcherManagerStub> stub = InjectWatcherManagerStub();
+    ASSERT_NE(stub, nullptr);
+    WatcherManagerKits &instance = WatcherManagerKits::GetInstance();
+    instance.watchers_.clear();
+    uint32_t id1 = instance.GetRemoteWatcher();
+    EXPECT_GT(id1, 0u);
+    // repeated calls hit the remoteWatcher_ cache, register the agent only once
+    uint32_t id2 = instance.GetRemoteWatcher();
+    uint32_t id3 = instance.GetRemoteWatcher();
+    EXPECT_EQ(id1, id2);
+    EXPECT_EQ(id1, id3);
+    EXPECT_EQ(stub->addRemoteWatcherCount_, 1u); // 1 means agent registered once
+
+    // AddRemoteWatcher failure makes GetRemoteWatcherLocked return 0 and,
+    // as of the fix, clean the stale remoteWatcher_ itself, so a plain
+    // retry (without manual cache reset) can re-register the agent
+    instance.remoteWatcherId_ = 0;
+    instance.remoteWatcher_ = nullptr;
+    stub->addRemoteWatcherResults_.push(-1);
+    uint32_t idFail = instance.GetRemoteWatcher();
+    EXPECT_EQ(idFail, 0u);
+    EXPECT_EQ(stub->addRemoteWatcherCount_, 2u); // 2 means 1 success + 1 fail
+    // no manual cache reset here: verifies the failure branch cleaned the
+    // stale remoteWatcher_ and the next call recovers transparently
+    uint32_t idRecover = instance.GetRemoteWatcher();
+    EXPECT_GT(idRecover, 0u);
+    EXPECT_EQ(stub->addRemoteWatcherCount_, 3u); // 3 means 1 success + 1 fail + 1 recover
+    RestoreService();
 }

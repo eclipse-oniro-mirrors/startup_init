@@ -110,6 +110,7 @@ private:
     }
 
     uint32_t GetRemoteWatcher(void);
+    uint32_t GetRemoteWatcherLocked(void); // must be called with mutex_ held
     ParamWatcher *GetParamWatcher(const std::string &keyPrefix);
     void ResetService(const wptr<IRemoteObject> &remote);
     sptr<IWatcherManager> GetService(void);

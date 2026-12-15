@@ -98,7 +98,7 @@ private:
     RemoteWatcherPtr GetRemoteWatcher(uint32_t remoteWatcherId);
     RemoteWatcherPtr GetRemoteWatcher(const wptr<IRemoteObject> &remote);
     void DelRemoteWatcher(RemoteWatcherPtr remoteWatcher);
-    void CleanupOldWatcher(RemoteWatcherPtr oldWatcher);
+    void DecAgentCount(RemoteWatcherPtr remoteWatcher); // caller must hold watcherMutex_
     // for group
     WatcherGroupPtr AddWatcherGroup(const std::string &keyPrefix);
     void AddRealWatcherGroup(const std::string &keyPrefix, int type);
@@ -132,7 +132,8 @@ private:
     sptr<IRemoteObject::DeathRecipient> deathRecipient_ {};
     ParamWatcherListPtr watcherGroups_ {};
     ParamWatcherListPtr remoteWatchers_ {};
-    std::map<uint32_t, uint32_t> pidWatcherMap_ {};
+    // number of alive agents per pid, only used to guard against agent flooding
+    std::map<uint32_t, uint32_t> pidAgentCount_ {};
 };
 
 class WatcherNode {
