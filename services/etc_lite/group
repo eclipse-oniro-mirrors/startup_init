@@ -1,8 +1,10 @@
 root:x:0:
 bin:x:2:
+log:x:1007:
 system:x:1000:
 servicectrl:x:1050:root,shell,system,samgr,hdf_devmgr
 shell:x:2000:
+hiview:x:1201:
 faultloggerd:x:1202:root,system
 watchdog:x:2001:root
 ueventd:x:2002:root
