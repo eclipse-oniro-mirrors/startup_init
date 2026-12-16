@@ -50,6 +50,9 @@ group("modulesgroup") {
       "trace:inittrace",
       "udid:udidmodule",
     ]
+    if (erofs_enable) {
+      deps += [ "erofs_overlay:erofs_overlay" ]
+    }
     if (build_seccomp) {
       deps += [ "seccomp:seccomp_filter" ]
     }

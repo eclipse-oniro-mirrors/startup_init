@@ -83,7 +83,7 @@ static bool IsPublicParam(const char *param)
         "persist.kernel", "persist.location.locationhub_state",
         "persist.mmitest.isrunning", "persist.moduleupdate.bms",
         "persist.multimedia", "persist.nearlink.switch_enable",
-        "persist.odm", "persist.parentcontrol.enable",
+        "persist.odm", "persist.overlay.mount", "persist.parentcontrol.enable",
         "persist.radio", "persist.resourceschedule.memmgr.purgeable.enable",
         "persist.ril", "persist.rosen",
         "persist.samgr", "persist.security.jitfort.disabled",
