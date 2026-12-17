@@ -65,8 +65,8 @@ protected:
     void OnStart(void) override;
     void OnStop(void) override;
     int Dump(int fd, const std::vector<std::u16string>& args) override;
-    void ThreadForUnloadSa(void);
-    std::atomic_bool threadStarted_ { false };
+    static void ThreadForUnloadSa(std::shared_ptr<std::atomic_bool> threadStarted);
+    std::shared_ptr<std::atomic_bool> threadStarted_ { std::make_shared<std::atomic_bool>(false) };
 private:
     void ClearBoardInfoCache();
     // HDI boardInfo caches (cleared on OnStop to avoid stale values after SA reload).

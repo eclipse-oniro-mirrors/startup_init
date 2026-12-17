@@ -118,24 +118,40 @@ HWTEST_F(DeviceInfoServiceUnitTest, DeviceInfoService_CheckPermission_001, TestS
     EXPECT_FALSE(ret);
 }
 
+HWTEST_F(DeviceInfoServiceUnitTest, DeviceInfoService_OnStop_001, TestSize.Level1)
+{
+    device_info::DeviceInfoService service(SYSPARAM_DEVICE_SERVICE_ID, false);
+    service.OnStop();
+    EXPECT_NE(service.threadStarted_, nullptr);
+    EXPECT_FALSE(service.threadStarted_->load());
+}
+
+HWTEST_F(DeviceInfoServiceUnitTest, DeviceInfoService_OnStop_002, TestSize.Level1)
+{
+    device_info::DeviceInfoService service(SYSPARAM_DEVICE_SERVICE_ID, false);
+    service.threadStarted_ = nullptr;
+    service.OnStop();
+    EXPECT_EQ(service.threadStarted_, nullptr);
+}
+
 HWTEST_F(DeviceInfoServiceUnitTest, DeviceInfoService_OnAddSystemAbility_001, TestSize.Level1)
 {
     device_info::DeviceInfoService service(SYSPARAM_DEVICE_SERVICE_ID, false);
     EXPECT_NO_FATAL_FAILURE(service.OnAddSystemAbility(MEMORY_MANAGER_SA_ID, ""));
 }
- 
+
 HWTEST_F(DeviceInfoServiceUnitTest, DeviceInfoService_OnAddSystemAbility_002, TestSize.Level1)
 {
     device_info::DeviceInfoService service(SYSPARAM_DEVICE_SERVICE_ID, false);
     EXPECT_NO_FATAL_FAILURE(service.OnAddSystemAbility(SYSPARAM_DEVICE_SERVICE_ID, ""));
 }
- 
+
 HWTEST_F(DeviceInfoServiceUnitTest, DeviceInfoService_OnRemoveSystemAbility_001, TestSize.Level1)
 {
     device_info::DeviceInfoService service(SYSPARAM_DEVICE_SERVICE_ID, false);
     EXPECT_NO_FATAL_FAILURE(service.OnRemoveSystemAbility(MEMORY_MANAGER_SA_ID, ""));
 }
- 
+
 HWTEST_F(DeviceInfoServiceUnitTest, DeviceInfoService_OnRemoveSystemAbility_002, TestSize.Level1)
 {
     device_info::DeviceInfoService service(SYSPARAM_DEVICE_SERVICE_ID, false);

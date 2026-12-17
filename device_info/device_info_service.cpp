@@ -697,14 +697,17 @@ void DeviceInfoService::OnStart(void)
     if (!res) {
         DINFO_LOGE("DeviceInfoService Publish failed");
     }
+    auto startedFlag = threadStarted_;
+    startedFlag->store(true);
     AddSystemAbilityListener(MEMORY_MANAGER_SA_ID);
-    threadStarted_ = true;
-    std::thread([this] {this->ThreadForUnloadSa();}).detach();
+    std::thread([startedFlag] {ThreadForUnloadSa(startedFlag);}).detach();
 }
 
 void DeviceInfoService::OnStop(void)
 {
-    threadStarted_ = false;
+    if (threadStarted_ != nullptr) {
+        threadStarted_->store(false);
+    }
     ClearBoardInfoCache();
     DINFO_LOGI("DeviceInfoService OnStop");
     SetMemMgrCritical(false);
@@ -751,9 +754,9 @@ int DeviceInfoService::Dump(int fd, const std::vector<std::u16string>& args)
     return dprintf(fd, "%s\n", "No information to dump for this service");
 }
 
-void DeviceInfoService::ThreadForUnloadSa(void)
+void DeviceInfoService::ThreadForUnloadSa(std::shared_ptr<std::atomic_bool> threadStarted)
 {
-    while (threadStarted_) {
+    while (threadStarted != nullptr && threadStarted->load()) {
         std::this_thread::sleep_for(std::chrono::seconds(DEVICE_INFO_EXIT_TIMEOUT_S / DEVICE_INFO_EXIT_WAITTIMES));
         if (UnloadDeviceInfoSa() == 1) {
             break;
