@@ -19,6 +19,7 @@
 #include <cstdio>
 #include <csignal>
 #include <cstring>
+#include <ctime>
 #include <algorithm>
 #include <string>
 #include <vector>
@@ -2105,7 +2106,21 @@ HWTEST_F(CmdsUnitTest, WaitPidTimeout_TimeoutKill, TestSize.Level1)
     pid_t pid = fork();
     ASSERT_GE(pid, 0);
     if (pid == 0) {
-        for (;;) {}
+        // kill stubbed: exit
+        struct timespec deadline = {};
+        clock_gettime(CLOCK_MONOTONIC, &deadline);
+        // kill is stubbed in tests, so the child exits on its own after 10s
+        deadline.tv_sec += 10;
+        for (;;) {
+            struct timespec now = {};
+            clock_gettime(CLOCK_MONOTONIC, &now);
+            if (now.tv_sec > deadline.tv_sec ||
+                (now.tv_sec == deadline.tv_sec && now.tv_nsec >= deadline.tv_nsec)) {
+                break;
+            }
+            usleep(20000);
+        }
+        _exit(0);
     }
     int status = WaitPidTimeout(pid, testKillTimeoutMs);
     EXPECT_EQ(status, -1);
