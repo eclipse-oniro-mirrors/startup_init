@@ -292,6 +292,19 @@ static void RecordInitBootEvent(const char *initBootEvent)
     return;
 }
 
+static void SetInitPriority()
+{
+    struct sched_param param = { 0 };
+    param.sched_priority = 0;
+    int ret = sched_setscheduler(0, SCHED_OTHER | SCHED_RESET_ON_FORK, &param);
+    if (ret != 0) {
+        INIT_LOGE("sched_setscheduler failed %d", errno);
+    }
+    if (setpriority(PRIO_PROCESS, 0, INIT_PRIORITY_NICE) != 0) {
+        INIT_LOGE("setpriority failed %d", errno);
+    }
+}
+
 INIT_STATIC void BootStateChange(int start, const char *content)
 {
     if (start == 0) {
@@ -307,6 +320,7 @@ INIT_STATIC void BootStateChange(int start, const char *content)
             HookMgrExecute(GetBootStageHookMgr(), INIT_BOOT_JOB_BOOT_FINISH, NULL, NULL);
             WriteUptimeSysParam("ohos.boot.time.init", NULL);
             ReportStartupInitReport(g_serviceSpace.serviceCount);
+            SetInitPriority();
         }
     }
 }
@@ -439,12 +453,6 @@ int ParseCfgByPriority(const char *filePath)
     return 0;
 }
 
-static void SetInitPriority()
-{
-    int ret = setpriority(PRIO_PROCESS, 0, INIT_PRIORITY_NICE);
-    INIT_CHECK_ONLY_ELOG(ret == 0, "set init priority failed");
-}
-
 static void PostInitTriggers(void)
 {
     PostTrigger(EVENT_TRIGGER_BOOT, "pre-init", strlen("pre-init"));
@@ -504,8 +512,6 @@ void SystemConfig(const char *uptime)
 
     // Write kernel uptime into system parameter
     WriteUptimeSysParam("ohos.boot.time.kernel", uptime);
-
-    SetInitPriority();
 
 #ifdef INIT_FEATURE_SUPPORT_SASPAWN
     if (IsEnableSaspawn()) {
