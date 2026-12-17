@@ -885,6 +885,8 @@ HWTEST_F(RemountDmMergeUnitTest, RemountRofsOverlay_LastLegacyOverlaySkips, Test
     g_state.remountResult = REMOUNT_SUCC;
     g_state.mockDmMergeActive = true;
     g_state.dmMergeActive = false;
+    g_state.mockStat = true;
+    g_state.statRet = 0;
 
     EXPECT_EQ(RemountRofsOverlay(), REMOUNT_SUCC);
 }
