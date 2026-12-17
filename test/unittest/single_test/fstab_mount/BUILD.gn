@@ -63,6 +63,13 @@ ohos_unittest("fstab_mount_unittest") {
     "-Wl,--wrap=setgroups",
     "-Wl,--wrap=NeedDoAllResize",
   ]
+
+  if (target_cpu == "arm") {
+    ldflags += [
+      "-Wl,--wrap=__stat_time64",
+    ]
+  }
+
   deps = [
     "//base/startup/init/interfaces/innerkits:libbegetutil",
     "//base/startup/init/interfaces/innerkits/fs_manager:libfsmanager_static",

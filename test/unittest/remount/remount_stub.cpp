@@ -277,6 +277,18 @@ int __wrap_lstat(const char *pathname, struct stat *buf)  // NOLINT
     return fstatat(AT_FDCWD, pathname, buf, AT_SYMLINK_NOFOLLOW);
 }
 
+#if defined(__arm__)
+int __wrap___stat_time64(const char *pathname, struct stat *buf)  // NOLINT
+{
+    return __wrap_stat(pathname, buf);
+}
+
+int __wrap___lstat_time64(const char *pathname, struct stat *buf)  // NOLINT
+{
+    return __wrap_lstat(pathname, buf);
+}
+#endif
+
 int __wrap_GetDevSize(const char *fsBlkDev, uint64_t *devSize)  // NOLINT
 {
     (void)fsBlkDev;

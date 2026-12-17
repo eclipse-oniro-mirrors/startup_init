@@ -387,10 +387,14 @@ HWTEST_F(LoopEventUnittest, Init_TestSocketAcceptTcp_001, TestSize.Level1)
     ASSERT_GT(clientFd, 0);
     int acceptedFd = AcceptSocket(serverFd, TASK_TCP);
     EXPECT_GE(acceptedFd, 0);
+    // Close the connecting socket first: the client side enters TIME_WAIT on
+    // its ephemeral port, so the fixed 18090 listen port never gets stuck in
+    // TIME_WAIT and reruns do not hit EADDRINUSE. Residual race (both ends
+    // closing simultaneously -> CLOSING) remains, low probability, fails loud.
+    close(clientFd);
     if (acceptedFd >= 0) {
         close(acceptedFd);
     }
-    close(clientFd);
     close(serverFd);
 }
 

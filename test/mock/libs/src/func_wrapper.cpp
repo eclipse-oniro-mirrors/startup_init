@@ -605,6 +605,8 @@ int __wrap_poll(struct pollfd *fds, unsigned long nfds, int timeout)
  * remount_stub.cpp): the strong definition wins and the weak one is dropped.
  * For targets without a matching -Wl,--wrap= flag, unreferenced proxies are
  * garbage-collected by the linker and the __real_<fn> forward keeps working.
+ * arm32 time64 proxies follow the same contract: weak symbol + mock registry
+ * (g_stat) + __real___<fn>_time64 fallback; never fall back to the plain name.
  */
 __attribute__((weak)) int WrapLstat(const char *pathname,
     struct stat *buf) __asm__("__wrap_lstat");
@@ -693,6 +695,17 @@ __attribute__((weak)) int WrapFstatatTime64(int dirfd,
     const char *pathname, struct stat *buf, int flags)
 {
     return RealFstatatTime64(dirfd, pathname, buf, flags);
+}
+
+__attribute__((weak)) int WrapStatTime64(const char *pathname,
+    struct stat *buf) __asm__("__wrap___stat_time64");
+__attribute__((weak)) int WrapStatTime64(const char *pathname,
+    struct stat *buf)
+{
+    if (g_stat) {
+        return g_stat(pathname, buf);
+    }
+    return RealStatTime64(pathname, buf);
 }
 #endif
 

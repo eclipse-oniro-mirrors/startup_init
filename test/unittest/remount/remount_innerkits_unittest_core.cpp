@@ -233,7 +233,11 @@ int StatMock(const char *pathname, struct stat *buf)
     (void)pathname;
     g_state.statCalls++;
     if (!g_state.mockStat) {
+#if defined(__arm__)
+        return RealStatTime64(pathname, buf);
+#else
         return RealStat(pathname, buf);
+#endif
     }
     if (g_state.statRet != 0) {
         errno = ENOENT;
@@ -733,7 +737,11 @@ int WrapLstat(const char *pathname, struct stat *buf)
 {
     g_state.lstatCalls++;
     if (!g_state.mockLstat) {
+#if defined(__arm__)
+        return RealLstatTime64(pathname, buf);
+#else
         return RealLstat(pathname, buf);
+#endif
     }
     (void)pathname;
     if (g_state.lstatRet != 0) {
@@ -746,6 +754,28 @@ int WrapLstat(const char *pathname, struct stat *buf)
     }
     return 0;
 }
+
+#if defined(__arm__)
+int WrapLstatTime64(const char *pathname, struct stat *buf)
+    __asm__("__wrap___lstat_time64");
+int WrapLstatTime64(const char *pathname, struct stat *buf)
+{
+    g_state.lstatCalls++;
+    if (!g_state.mockLstat) {
+        return RealLstatTime64(pathname, buf);
+    }
+    (void)pathname;
+    if (g_state.lstatRet != 0) {
+        errno = ENOENT;
+        return g_state.lstatRet;
+    }
+    if (buf != nullptr) {
+        (void)memset_s(buf, sizeof(*buf), 0, sizeof(*buf));
+        buf->st_mode = S_IFDIR | TEST_DIR_MODE;
+    }
+    return 0;
+}
+#endif
 
 int WrapUmount2(const char *target, int flags)
 {
