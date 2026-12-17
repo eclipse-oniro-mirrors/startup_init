@@ -364,3 +364,4 @@ sched_rr_get_interval_time64;arm
 cacheflush;arm
 set_tls;arm
 mbind;all
+open_by_handle_at;arm64

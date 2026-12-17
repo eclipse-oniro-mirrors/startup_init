@@ -363,6 +363,7 @@ sched_rr_get_interval_time64;arm
 cacheflush;arm
 set_tls;arm
 mbind;all
+open_by_handle_at;arm64
 
 @allowListWithArgs
 io_uring_setup: if arg0 >= 0; return ERRNO(1); else return ERRNO(1);all
