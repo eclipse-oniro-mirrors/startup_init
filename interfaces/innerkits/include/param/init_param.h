@@ -70,7 +70,8 @@ typedef enum {
     EVENT_TRIGGER_PARAM,
     EVENT_TRIGGER_BOOT,
     EVENT_TRIGGER_PARAM_WAIT,
-    EVENT_TRIGGER_PARAM_WATCH
+    EVENT_TRIGGER_PARAM_WATCH,
+    EVENT_TRIGGER_BOOT_HOOK
 } EventType;
 
 #define LOAD_PARAM_NORMAL 0x00
@@ -146,6 +147,14 @@ int SystemUpdateConstParam(const char *name, const char *value);
  *
  */
 void PostTrigger(EventType type, const char *content, uint32_t contentLen);
+#ifdef ENABLE_HOOK_MGR
+/**
+ * init内部接口
+ * 将boot stage hook的处理作为一个事件抛到trigger事件队列中，
+ * 保证与PostTrigger的事件在同一个队列中按序执行。
+ */
+void PostHookTrigger(int stage);
+#endif
 
 /**
  * 对外接口

@@ -1248,6 +1248,8 @@ int MountOneItem(FstabItem *item)
     }
 
     if (strcmp(item->mountPoint, "/data") == 0 && IsSupportedDataType(item->fsType)) {
+        BEGET_LOGI("INIT_PRE_MOUNT_DATA start");
+        HookMgrExecute(GetBootStageHookMgr(), INIT_PRE_MOUNT_DATA, NULL, NULL);
         BEGET_ERROR_CHECK(UpdateUserDataMEDevice(item) == 0, return -1, "failed UpdateUserDataMEDevice");
         int ret = DoFsckF2fs(item);
         if (ret != 0) {
