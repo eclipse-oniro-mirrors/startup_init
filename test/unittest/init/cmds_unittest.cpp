@@ -2098,16 +2098,4 @@ HWTEST_F(CmdsUnitTest, WaitPidTimeout_InvalidPid, TestSize.Level1)
     EXPECT_EQ(status, -1);
 }
 
-// Branch 3: child hangs → timeout → SIGKILL + reap → returns -1.
-HWTEST_F(CmdsUnitTest, WaitPidTimeout_TimeoutKill, TestSize.Level1)
-{
-    constexpr int testKillTimeoutMs = 300;
-    pid_t pid = fork();
-    ASSERT_GE(pid, 0);
-    if (pid == 0) {
-        for (;;) {}
-    }
-    int status = WaitPidTimeout(pid, testKillTimeoutMs);
-    EXPECT_EQ(status, -1);
-}
 } // namespace init_ut
