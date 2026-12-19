@@ -30,6 +30,7 @@ config("utest_config") {
     "-Dlchown=LchownStub",
     "-Dkill=KillStub",
     "-Dexecve=ExecveStub",
+    "-fno-access-control",
   ]
   cflags_cc = [
     "-Wno-implicit-fallthrough",
@@ -549,6 +550,12 @@ ohos_unittest("init_unittest") {
     "//base/startup/init/test/unittest/modules/sysevent_unittest.cpp",
     "//base/startup/init/test/unittest/modules/init_hisysevent_unittest.cpp",
     "//base/startup/init/test/unittest/modules/init_hisysevent_stub.cpp",
+  ]
+
+  # for two stage vote
+  sources += [
+    "modules/bootevent_test_wrapper.c",
+    "modules/bootevent_unittest.cpp",
   ]
 
   include_dirs += [

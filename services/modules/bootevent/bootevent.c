@@ -390,6 +390,37 @@ void UpdateBootCount()
     INIT_CHECK_ONLY_ELOG(ret == 0, "failed update bootcount");
 }
 
+static int g_finished = 0;
+static void FinishBoot(void)
+{
+    // All parameters are fired, set boot completed now ...
+    INIT_LOGI("All boot events are fired, boot complete now ...");
+    UpdateBootCount();
+    SystemWriteParam(BOOT_EVENT_BOOT_COMPLETED, "true");
+    SetBootCompleted(true);
+    SaveServiceBootEvent();
+    BootCompleteClearAll();
+#ifndef STARTUP_INIT_TEST
+    if (ScheduleAsyncReportSysEvent() != 0) {
+        INIT_LOGE("failed schedule AsyncReportSysEvent, executing directly");
+        ReportSysEvent();
+    }
+    if (ScheduleDelayedHookMgrExecute() != 0) {
+        INIT_LOGE("failed schedule delayed HookMgrExecute, executing directly");
+        HookMgrExecute(GetBootStageHookMgr(), INIT_BOOT_COMPLETE, NULL, NULL);
+    }
+#endif
+    RemoveCmdExecutor("bootevent", -1);
+}
+
+static int UpdateBootCompleteHook(const HOOK_INFO *hookInfo, void *executionContext)
+{
+    (void)hookInfo;
+    (void)executionContext;
+    FinishBoot();
+    return 0;
+}
+
 static int BootEventParaFireByName(const char *paramName)
 {
     BOOT_EVENT_PARAM_ITEM *found = NULL;
@@ -421,25 +452,16 @@ static int BootEventParaFireByName(const char *paramName)
     // First stage vote completed, the system has passed the non-rollback point.
     SystemWriteParam(BOOT_EVENT_PREBOOT_COMPLETED, "true");
     INIT_LOGI("first stage boot events are fired, set %s=true", BOOT_EVENT_PREBOOT_COMPLETED);
-    HookMgrExecute(GetBootStageHookMgr(), INIT_PRE_BOOT_COMPLETE, NULL, NULL);
-    // All parameters are fired, set boot completed now ...
-    INIT_LOGI("All boot events are fired, boot complete now ...");
-    UpdateBootCount();
-    SystemWriteParam(BOOT_EVENT_BOOT_COMPLETED, "true");
-    SetBootCompleted(true);
-    SaveServiceBootEvent();
-    BootCompleteClearAll();
-#ifndef STARTUP_INIT_TEST
-    if (ScheduleAsyncReportSysEvent() != 0) {
-        INIT_LOGE("failed schedule AsyncReportSysEvent, executing directly");
-        ReportSysEvent();
+    // Let plugins tell us whether an update boot complete vote is needed.
+    bool needUpdateBootComplete = false;
+    HookMgrExecute(GetBootStageHookMgr(), INIT_PRE_BOOT_COMPLETE, (void *)&needUpdateBootComplete, NULL);
+    if (needUpdateBootComplete) {
+        INIT_LOGI("wait for update boot complete");
+        HookMgrAdd(GetBootStageHookMgr(), INIT_BOOT_DEFER_COMPLETE, 0, UpdateBootCompleteHook);
+        return 1;
     }
-    if (ScheduleDelayedHookMgrExecute() != 0) {
-        INIT_LOGE("failed schedule delayed HookMgrExecute, executing directly");
-        HookMgrExecute(GetBootStageHookMgr(), INIT_BOOT_COMPLETE, NULL, NULL);
-    }
-#endif
-    RemoveCmdExecutor("bootevent", -1);
+    // Finish the boot through the update boot complete stage.
+    FinishBoot();
     return 1;
 }
 
@@ -478,7 +500,6 @@ static void ServiceParseBootEventHook(SERVICE_PARSE_CTX *serviceParseCtx)
     }
 }
 
-static int g_finished = 0;
 static int DoBootEventCmd(int id, const char *name, int argc, const char **argv)
 {
     if (g_finished) {
