@@ -24,6 +24,19 @@ TRAP
 ioctl;all
 futex;all
 
+# Allow syscalls by number because their names are not yet defined in
+# kernel prebuilts headers or musl. Once a name becomes available, remove
+# its number here and allow it by name in the allow list instead.
+@selfDefineSyscall
+# futex_waitv
+449
+# set_mempolicy_home_node
+450
+# cachestat
+451
+# fchmodat2
+452
+
 @allowList
 shmget;all
 io_setup;all
@@ -358,15 +371,19 @@ pkey_free;arm64
 io_pgetevents;arm64
 rseq;arm64
 syslog;all
-io_uring_setup;all
 shmctl;all
 msgctl;all
 semctl;all
 setgroups;arm64
+epoll_pwait2;arm64
+landlock_create_ruleset;arm64
+landlock_add_rule;arm64
+landlock_restrict_self;arm64
 
 @allowListWithArgs
 clone: if (arg0 & (CLONE_NEWNS | CLONE_NEWPID | CLONE_NEWNET | CLONE_NEWCGROUP | CLONE_NEWUTS | CLONE_NEWIPC | CLONE_NEWUSER)) == 0 ; return ALLOW; else return TRAP;all
 move_mount: if arg0 >= 0; return ERRNO(38); else return ERRNO(38);arm64
+mount_setattr: if arg0 >= 0; return ERRNO(38); else return ERRNO(38);arm64
 open_tree: if arg0 >= 0; return ERRNO(38); else return ERRNO(38);arm64
 fsopen: if arg0 >= 0; return ERRNO(38); else return ERRNO(38);arm64
 fsconfig: if arg0 >= 0; return ERRNO(38); else return ERRNO(38);arm64
@@ -413,3 +430,4 @@ open_by_handle_at: if arg0 >= 0; return ERRNO(1); else return ERRNO(1);arm64
 bpf: if arg0 >= 0; return ERRNO(1); else return ERRNO(1);arm64
 io_uring_enter: if arg0 >= 0; return ERRNO(1); else return ERRNO(1);arm64
 io_uring_register: if arg0 >= 0; return ERRNO(1); else return ERRNO(1);arm64
+io_uring_setup: if arg0 >= 0; return ERRNO(1); else return ERRNO(1);arm64

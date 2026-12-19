@@ -35,6 +35,34 @@
 #include "process_uid_define.h"
 #include "seccomp_policy.h"
 
+/* Syscall numbers not yet defined in musl headers; keep in sync with the
+ * @selfDefineSyscall section of app_custom.seccomp.policy. Each macro
+ * falls back to the raw number until musl defines the __NR_ name, then
+ * aliases it automatically. Remove the fallbacks once musl catches up. */
+#ifndef __NR_futex_waitv
+#define NR_FUTEX_WAITV 449
+#else
+#define NR_FUTEX_WAITV __NR_futex_waitv
+#endif
+
+#ifndef __NR_set_mempolicy_home_node
+#define NR_SET_MEMPOLICY_HOME_NODE 450
+#else
+#define NR_SET_MEMPOLICY_HOME_NODE __NR_set_mempolicy_home_node
+#endif
+
+#ifndef __NR_cachestat
+#define NR_CACHESTAT 451
+#else
+#define NR_CACHESTAT __NR_cachestat
+#endif
+
+#ifndef __NR_fchmodat2
+#define NR_FCHMODAT2 452
+#else
+#define NR_FCHMODAT2 __NR_fchmodat2
+#endif
+
 #define USER100_UID_LOWER_BOUND (100 * BASE_USER_RANGE_FOR_NWEB + START_ID_FOR_RENDER_PROCESS_ISOLATION)
 #define USER100_UID_UPPER_BOUND (100 * BASE_USER_RANGE_FOR_NWEB + END_ID_FOR_RENDER_PROCESS_ISOLATION)
 #define USER101_UID_LOWER_BOUND (101 * BASE_USER_RANGE_FOR_NWEB + START_ID_FOR_RENDER_PROCESS_ISOLATION)
@@ -580,6 +608,15 @@ const char* TARGET_FILTER_NAME = APP_NAME;
         return false;
     }
 
+    static bool CheckEperrnoIoUringSetup()
+    {
+        int ret = syscall(__NR_io_uring_setup, 0, nullptr);
+        if (ret == -1 && errno == EPERM) {
+            return true;
+        }
+        return false;
+    }
+
     static bool CheckEnosysClone3()
     {
         int ret = syscall(__NR_clone3, nullptr, 0);
@@ -616,6 +653,15 @@ const char* TARGET_FILTER_NAME = APP_NAME;
         return false;
     }
 
+    static bool CheckEnosysMountSetattr()
+    {
+        int ret = syscall(__NR_mount_setattr, -1, nullptr, 0, nullptr, 0);
+        if (ret == -1 && errno == ENOSYS) {
+            return true;
+        }
+        return false;
+    }
+
     static bool CheckRseq()
     {
         (void)syscall(__NR_rseq, nullptr, 0, 0, 0);
@@ -631,6 +677,78 @@ const char* TARGET_FILTER_NAME = APP_NAME;
     static bool CheckOpenat2()
     {
         (void)syscall(__NR_openat2, AT_FDCWD, ".", nullptr, 0);
+        return true;
+    }
+
+    static bool CheckEpollPwait2()
+    {
+        int ret = syscall(__NR_epoll_pwait2, -1, nullptr, 0, nullptr, nullptr);
+        if (ret == -1 && errno == EPERM) {
+            return false;
+        }
+        return true;
+    }
+
+    static bool CheckLandlockCreateRuleset()
+    {
+        int ret = syscall(__NR_landlock_create_ruleset, nullptr, 0, 0);
+        if (ret == -1 && errno == EPERM) {
+            return false;
+        }
+        return true;
+    }
+
+    static bool CheckLandlockAddRule()
+    {
+        int ret = syscall(__NR_landlock_add_rule, -1, 0, nullptr, 0);
+        if (ret == -1 && errno == EPERM) {
+            return false;
+        }
+        return true;
+    }
+
+    static bool CheckLandlockRestrictSelf()
+    {
+        int ret = syscall(__NR_landlock_restrict_self, -1, 0);
+        if (ret == -1 && errno == EPERM) {
+            return false;
+        }
+        return true;
+    }
+
+    static bool CheckFchmodat2()
+    {
+        int ret = syscall(NR_FCHMODAT2, -1, nullptr, 0600, 0);
+        if (ret == -1 && errno == EPERM) {
+            return false;
+        }
+        return true;
+    }
+
+    static bool CheckFutexWaitv()
+    {
+        int ret = syscall(NR_FUTEX_WAITV, nullptr, 0, 0, nullptr, 0);
+        if (ret == -1 && errno == EPERM) {
+            return false;
+        }
+        return true;
+    }
+
+    static bool CheckSetMempolicyHomeNode()
+    {
+        int ret = syscall(NR_SET_MEMPOLICY_HOME_NODE, 0, -1, 0);
+        if (ret == -1 && errno == EPERM) {
+            return false;
+        }
+        return true;
+    }
+
+    static bool CheckCachestat()
+    {
+        int ret = syscall(NR_CACHESTAT, -1, nullptr, nullptr, 0);
+        if (ret == -1 && errno == EPERM) {
+            return false;
+        }
         return true;
     }
 
@@ -1266,6 +1384,9 @@ const char* TARGET_FILTER_NAME = APP_NAME;
 
         ret = CheckSyscall(APP, APP_CUSTOM, CheckEperrnoSwapon, true);
         EXPECT_EQ(ret, 0);
+
+        ret = CheckSyscall(APP, APP_CUSTOM, CheckEperrnoIoUringSetup, true);
+        EXPECT_EQ(ret, 0);
     }
 
     void TestSeccompCustomEnosysSyscall()
@@ -1283,6 +1404,9 @@ const char* TARGET_FILTER_NAME = APP_NAME;
 
         ret = CheckSyscall(APP, APP_CUSTOM, CheckEnosysMoveMount, true);
         EXPECT_EQ(ret, 0);
+
+        ret = CheckSyscall(APP, APP_CUSTOM, CheckEnosysMountSetattr, true);
+        EXPECT_EQ(ret, 0);
     }
 
     void TestSeccompCustomAllowSyscall()
@@ -1295,6 +1419,34 @@ const char* TARGET_FILTER_NAME = APP_NAME;
         EXPECT_EQ(ret, 0);
 
         ret = CheckSyscall(APP, APP_CUSTOM, CheckOpenat2, true);
+        EXPECT_EQ(ret, 0);
+
+        ret = CheckSyscall(APP, APP_CUSTOM, CheckEpollPwait2, true);
+        EXPECT_EQ(ret, 0);
+
+        ret = CheckSyscall(APP, APP_CUSTOM, CheckLandlockCreateRuleset, true);
+        EXPECT_EQ(ret, 0);
+
+        ret = CheckSyscall(APP, APP_CUSTOM, CheckLandlockAddRule, true);
+        EXPECT_EQ(ret, 0);
+
+        ret = CheckSyscall(APP, APP_CUSTOM, CheckLandlockRestrictSelf, true);
+        EXPECT_EQ(ret, 0);
+    }
+
+    void TestSeccompCustomSelfDefineSyscall()
+    {
+        // @selfDefineSyscall entries: allowed by number, names not yet in headers
+        int ret = CheckSyscall(APP, APP_CUSTOM, CheckFchmodat2, true);
+        EXPECT_EQ(ret, 0);
+
+        ret = CheckSyscall(APP, APP_CUSTOM, CheckFutexWaitv, true);
+        EXPECT_EQ(ret, 0);
+
+        ret = CheckSyscall(APP, APP_CUSTOM, CheckSetMempolicyHomeNode, true);
+        EXPECT_EQ(ret, 0);
+
+        ret = CheckSyscall(APP, APP_CUSTOM, CheckCachestat, true);
         EXPECT_EQ(ret, 0);
     }
 
@@ -2274,6 +2426,18 @@ HWTEST_F(SeccompUnitTest, Init_Seccomp_SeccompCustomAllowSycall001, TestSize.Lev
 {
     SeccompUnitTest test;
     test.TestSeccompCustomAllowSyscall();
+}
+
+/**
+ * @tc.name: TestSeccompCustomSelfDefineSyscall
+ * @tc.desc: Verify @selfDefineSyscall number-allowed syscalls are not blocked in app_custom.
+ * @tc.type: FUNC
+ * @tc.require: issueI5IUWJ
+ */
+HWTEST_F(SeccompUnitTest, Init_Seccomp_SeccompCustomSelfDefineSycall001, TestSize.Level0)
+{
+    SeccompUnitTest test;
+    test.TestSeccompCustomSelfDefineSyscall();
 }
 
 /**
