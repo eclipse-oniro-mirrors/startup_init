@@ -86,6 +86,13 @@ typedef enum {
 void SetStubResult(STUB_TYPE type, int result);
 int GetStubResult(STUB_TYPE type);
 void TestSetKillStubResult(int result, int err);
+
+// Optional observation hook for KillStub: when set, every kill() reaching KillStub is
+// forwarded to the hook (test code counts calls / checks args) and the
+// TestSetKillStubResult result/errno are ignored. Pass nullptr to clear.
+typedef int (*KillStubHook)(pid_t pid, int signal);
+void TestSetKillStubHook(KillStubHook hook);
+
 void PrepareCmdLineData();
 ParamLabelIndex *TestGetParamLabelIndex(const char *name);
 

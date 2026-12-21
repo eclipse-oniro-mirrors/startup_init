@@ -49,8 +49,10 @@ class RemountDmMergeUnitTest : public testing::Test {
 public:
     static void SetUpTestCase(void) {};
     static void TearDownTestCase(void) { RemountResetAllStubs(); };
-    void SetUp(void) {};
-    void TearDown(void) {};
+    // Per-test reset: every case inherits a clean stub table instead of the
+    // previous case's leftovers (STUB_MOUNT / STUB_FS_DM_INIT_DM_DEV / g_stubFstab ...)
+    void SetUp(void) { RemountResetAllStubs(); }
+    void TearDown(void) { RemountResetAllStubs(); }
 };
 
 HWTEST_F(RemountDmMergeUnitTest, Init_TryDmMergeRemount_001_fstabNull, TestSize.Level0)

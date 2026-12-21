@@ -66,11 +66,13 @@ void FstabMountTest::TearDownTestCase()
 
 void FstabMountTest::SetUp()
 {
+    UpdateAccessFunc(nullptr); // fixture-level safety net
     GTEST_LOG_(INFO) << "FstabMountTest SetUp";
 }
 
 void FstabMountTest::TearDown()
 {
+    UpdateAccessFunc(nullptr); // fixture-level safety net
     GTEST_LOG_(INFO) << "FstabMountTest TearDown";
 }
 
@@ -275,6 +277,7 @@ HWTEST_F(FstabMountTest, UpdateUserDataMEDevice_001, TestSize.Level0)
 
     int rc = UpdateUserDataMEDevice(&item);
     EXPECT_NE(rc, -1);
+    UpdateAccessFunc(nullptr); // do not leak the Access fake into later cases
 }
 
 // mock state exist open state fail

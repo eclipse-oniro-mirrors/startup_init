@@ -382,21 +382,9 @@ HWTEST_F(RemountOverlayUnitTest, Init_DoSystemRemount_001_isExt4OverlaySucc, Tes
     mentry.mnt_dir = mntDir;
     mentry.mnt_type = mntType;
     RemountSetStubResult(STUB_CHECK_IS_EXT4, 1);
-    RemountSetStubResult(STUB_MKDIR, 0);
+    RemountSetStubResult(STUB_MKDIR, 1);
     RemountSetStubResult(STUB_MOUNT, 0);
-    RemountSetStubResult(STUB_ACCESS, 0);
-    bool mntExisted = (access("/mnt", F_OK) == 0);
-    __real_mkdir("/mnt", 0755);
-    __real_mkdir("/mnt/overlay", 0755);
-    __real_mkdir("/mnt/overlay/upper", 0755);
-    __real_mkdir("/mnt/overlay/work", 0755);
     EXPECT_EQ(DoSystemRemount(&mentry), true);
-    rmdir("/mnt/overlay/upper");
-    rmdir("/mnt/overlay/work");
-    rmdir("/mnt/overlay");
-    if (!mntExisted) {
-        rmdir("/mnt");
-    }
 }
 
 HWTEST_F(RemountOverlayUnitTest, Init_DoSystemRemount_002_formatFail, TestSize.Level1)

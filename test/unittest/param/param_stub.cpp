@@ -685,6 +685,12 @@ int LchownStub(const char *pathname, uid_t owner, gid_t group)
 
 static int g_killStubResult = 0;
 static int g_killStubErrno = 0;
+static KillStubHook g_killStubHook = nullptr;
+
+void TestSetKillStubHook(KillStubHook hook)
+{
+    g_killStubHook = hook;
+}
 
 void TestSetKillStubResult(int result, int err)
 {
@@ -694,6 +700,9 @@ void TestSetKillStubResult(int result, int err)
 
 int KillStub(pid_t pid, int signal)
 {
+    if (g_killStubHook != nullptr) {
+        return g_killStubHook(pid, signal);
+    }
     (void)pid;
     (void)signal;
     if (g_killStubResult != 0) {
