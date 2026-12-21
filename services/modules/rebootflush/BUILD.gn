@@ -1,0 +1,36 @@
+# Copyright (c) 2026 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language and governing permissions and
+# limitations under the License.
+
+# NOTE: This plugin is NOT wired into services/modules/BUILD.gn yet, so it does
+# not participate in compilation. See "How to enable" in the plugin plan doc.
+
+import("//base/startup/init/begetd.gni")
+import("//build/ohos.gni")
+
+config("librebootflush_static_config") {
+  include_dirs = [
+    "//base/startup/init/services/modules",
+    "//base/startup/init/services/modules/rebootflush",
+  ]
+}
+
+ohos_source_set("librebootflush_static") {
+  branch_protector_ret = "pac_ret"
+  sources = [ "rebootflush_static.c" ]
+  public_configs = [ ":librebootflush_static_config" ]
+  public_configs += [ "//base/startup/init/interfaces/innerkits/init_module_engine:init_module_engine_exported_config" ]
+  external_deps = [
+    "bounds_checking_function:libsec_shared",
+    "cJSON:cjson",
+  ]
+}
