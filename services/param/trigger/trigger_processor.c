@@ -151,6 +151,14 @@ PARAM_STATIC void ProcessBeforeEvent(const ParamTaskPtr stream,
                 (const char *)content, size, ExecuteTriggerImmediately);
             break;
         }
+#ifdef ENABLE_HOOK_MGR
+        case EVENT_TRIGGER_BOOT_HOOK: {
+            int stage = (int)(*content);
+            PARAM_LOGV("PostHookTrigger execute stage %d", stage);
+            HookMgrExecute(GetBootStageHookMgr(), stage, NULL, NULL);
+            break;
+        }
+#endif
         default:
             break;
     }
@@ -183,6 +191,15 @@ void PostTrigger(EventType type, const char *content, uint32_t contentLen)
     PARAM_CHECK(content != NULL && contentLen > 0, return, "Invalid param");
     SendTriggerEvent(type, content, contentLen);
 }
+
+#ifdef ENABLE_HOOK_MGR
+void PostHookTrigger(int stage)
+{
+    char stageBuffer = (char)stage;
+    PARAM_LOGV("PostHookTrigger stage %d", stage);
+    PostTrigger(EVENT_TRIGGER_BOOT_HOOK, &stageBuffer, sizeof(stageBuffer));
+}
+#endif
 
 static int GetTriggerType(const char *type)
 {

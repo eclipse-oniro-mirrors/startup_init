@@ -133,6 +133,9 @@ if (defined(ohos_lite)) {
       "PARAM_SUPPORT_REAL_CHECK",
       "SUPPORT_PARAM_LOAD_HOOK",
     ]
+    if (init_feature_use_hook_mgr) {
+      defines += [ "ENABLE_HOOK_MGR" ]
+    }
     if (is_asan) {
       defines += [ "INIT_ASAN" ]
     }

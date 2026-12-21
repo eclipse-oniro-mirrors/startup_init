@@ -37,6 +37,10 @@ enum INIT_BOOTSTAGE {
     INIT_CHECK_VAB_MOUNTINFO = 9,
     INIT_PRE_PARAM_SERVICE = 10,
     INIT_VAB_HVBCHECK = 11,
+    INIT_PRE_MOUNT_DATA = 12,
+    INIT_PRE_PRE_INIT_TRIGGER = 13,
+    INIT_POST_PRE_INIT_TRIGGER = 14,
+    INIT_POST_INIT_TRIGGER = 15,
     INIT_PRE_PARAM_LOAD    = 20,
     INIT_PARAM_LOAD_FILTER = 25,
     INIT_PRE_CFG_LOAD      = 30,
@@ -59,7 +63,8 @@ enum INIT_BOOTSTAGE {
     INIT_SERVICE_RESTART   = 71,
     INIT_JOB_PARSE         = 70,
     INIT_BOOT_JOB_BOOT_FINISH = 80,
-    INIT_PRE_BOOT_COMPLETE     = 81,
+    INIT_PRE_BOOT_COMPLETE    = 81,
+    INIT_BOOT_DEFER_COMPLETE  = 82,
     INIT_BOOT_COMPLETE     = 100,
 };
 
@@ -121,6 +126,21 @@ __attribute__((always_inline)) inline int InitAddPostPersistParamLoadHook(int pr
 __attribute__((always_inline)) inline int InitAddBootCompleteHook(int prio, OhosHook hook)
 {
     return HookMgrAdd(GetBootStageHookMgr(), INIT_BOOT_COMPLETE, prio, hook);
+}
+
+__attribute__((always_inline)) inline int InitAddPrePreInitTriggerHook(int prio, OhosHook hook)
+{
+    return HookMgrAdd(GetBootStageHookMgr(), INIT_PRE_PRE_INIT_TRIGGER, prio, hook);
+}
+
+__attribute__((always_inline)) inline int InitAddPostPreInitTriggerHook(int prio, OhosHook hook)
+{
+    return HookMgrAdd(GetBootStageHookMgr(), INIT_POST_PRE_INIT_TRIGGER, prio, hook);
+}
+
+__attribute__((always_inline)) inline int InitAddPostInitTriggerHook(int prio, OhosHook hook)
+{
+    return HookMgrAdd(GetBootStageHookMgr(), INIT_POST_INIT_TRIGGER, prio, hook);
 }
 
 /**

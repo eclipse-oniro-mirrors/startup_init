@@ -100,6 +100,7 @@ const ParamCmdInfo *GetOtherSpecial(size_t *size)
 {
     static const ParamCmdInfo other[] = {
         {"bootevent.", "bootevent.", "bootevent"},
+        {"bootdeferevent.", "bootdeferevent.", "bootdeferevent"},
         {"persist.init.debug.", "persist.init.debug.", "setloglevel"},
         // for hitrace start, need interrupt init trace
         {"debug.hitrace.enable.state", "debug.hitrace.enable.state.", "init_trace"},

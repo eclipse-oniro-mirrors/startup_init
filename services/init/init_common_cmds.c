@@ -627,7 +627,7 @@ static void DoMkDir(const struct CmdArgs *ctx)
     if (!CheckExistingPathIsDir(path)) {
         return;
     }
-
+    RestoreSelinuxContext(path, alreadyExists);
     if (ctx->argc > 1) {
         bool ownerApplied = false;
         uid_t owner = (uid_t)-1;
@@ -636,8 +636,6 @@ static void DoMkDir(const struct CmdArgs *ctx)
         ApplyOwnerAndMode(path, ctx, &ownerApplied, &owner, &group, &targetMode);
         VerifyDirAttributes(path, ownerApplied, owner, group, targetMode);
     }
-
-    RestoreSelinuxContext(path, alreadyExists);
     if (ctx->argc > ownerPos) {
         SetDirCryptPolicy(path);
     }
