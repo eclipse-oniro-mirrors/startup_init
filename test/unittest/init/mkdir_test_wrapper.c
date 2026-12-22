@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 #include <stddef.h>
+#include <string.h>
 #include <unistd.h>
 
 #include "mkdir_test_wrapper.h"
@@ -113,6 +114,9 @@ void __wrap_PluginExecCmdByName(const char *name, const char *cmdContent)
 {
     if (g_pluginExecCmd != NULL) {
         g_pluginExecCmd(name, cmdContent);
+        return;
+    }
+    if ((name != NULL) && (strncmp(name, "reboot", 6) == 0)) {
         return;
     }
     __real_PluginExecCmdByName(name, cmdContent);

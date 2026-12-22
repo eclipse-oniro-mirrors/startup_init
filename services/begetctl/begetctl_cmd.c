@@ -69,7 +69,7 @@ static int SetInitLogLevelFromParam(BShellHandle shell, int argc, char **argv)
         const char *logLevelStr[] = { "DEBUG", "INFO", "WARNING", "ERROR", "FATAL" };
         int ret = HandleCmd(shell, "setloglevel", argc - 1, &argv[1]);
         if (ret != 0) {
-            printf("Failed set log level %s. \n", logLevelStr[level]);
+            printf("Failed to set log level %s. \n", logLevelStr[level]);
         } else {
             printf("Success to set log level %s. \n", logLevelStr[level]);
         }

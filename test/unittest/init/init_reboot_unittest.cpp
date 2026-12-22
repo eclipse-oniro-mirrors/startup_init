@@ -18,6 +18,7 @@
 #include "init_reboot.h"
 #include "init_param.h"
 #include "param_stub.h"
+#include "init/service_control_test.h"
 #include "init_utils.h"
 #include "trigger_manager.h"
 #include "init_group_manager.h"
@@ -28,12 +29,28 @@ using namespace testing::ext;
 using namespace std;
 
 namespace init_ut {
+
+namespace {
+int IgnoreSetParamForRebootTest(const char *name, const char *value)
+{
+    (void)name;
+    (void)value;
+    return 0;
+}
+} // namespace
+
 class InitRebootUnitTest : public testing::Test {
 public:
     static void SetUpTestCase(void) {};
     static void TearDownTestCase(void) {};
-    void SetUp() {};
-    void TearDown() {};
+    void SetUp()
+    {
+        TestSetServiceControlParamFunc(IgnoreSetParamForRebootTest);
+    }
+    void TearDown()
+    {
+        TestSetServiceControlParamFunc(nullptr);
+    }
 };
 
 #ifndef OHOS_LITE

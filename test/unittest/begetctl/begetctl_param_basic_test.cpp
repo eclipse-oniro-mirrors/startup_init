@@ -35,6 +35,7 @@
 #include "param_stub.h"
 #include "securec.h"
 #include "shell.h"
+#include "shell_bas.h"
 
 using namespace std;
 using namespace testing::ext;
@@ -386,6 +387,55 @@ HWTEST_F(BegetctlParamBasicTest, ParamCommand_WithManyArguments_ExecutesSuccessf
 
     // Assert
     EXPECT_EQ(ret, 0) << "多参数命令应该成功执行";
+}
+
+// ============================================================================
+// 参数 shell 提示与相对路径分支补充
+// ============================================================================
+
+HWTEST_F(BegetctlParamBasicTest, SetParamShellPrompt_NullName_ReturnsInvalidParam, TestSize.Level1)
+{
+    BShellHandle handle = GetShellHandle();
+    BShellEnvSetParam(handle, PARAM_REVERESD_NAME_CURR_PARAMETER, "", PARAM_STRING,
+        const_cast<char *>("ut.begetctl.prompt"));
+    int ret = SetParamShellPrompt(handle, nullptr);
+    EXPECT_EQ(ret, BSH_INVALID_PARAM);
+    EXPECT_STREQ(BShellEnvGetStringParam(handle, PARAM_REVERESD_NAME_CURR_PARAMETER),
+        "ut.begetctl.prompt");
+}
+
+HWTEST_F(BegetctlParamBasicTest, SetParamShellPrompt_EmptyRelativePath_ReturnsFailure, TestSize.Level1)
+{
+    BShellEnvSetParam(GetShellHandle(), PARAM_REVERESD_NAME_CURR_PARAMETER, "", PARAM_STRING, (void *)"");
+    int ret = SetParamShellPrompt(GetShellHandle(), ".");
+    EXPECT_EQ(ret, -1);
+}
+
+HWTEST_F(BegetctlParamBasicTest, SetParamShellPrompt_ParentRelativePath_UpdatesCurrentParam, TestSize.Level1)
+{
+    SystemWriteParam("ut.begetctl.parent.child", "1");
+    BShellEnvSetParam(GetShellHandle(), PARAM_REVERESD_NAME_CURR_PARAMETER, "", PARAM_STRING,
+        (void *)"ut.begetctl.parent.child");
+
+    int ret = SetParamShellPrompt(GetShellHandle(), "..");
+
+    EXPECT_EQ(ret, 0);
+    EXPECT_STREQ(BShellEnvGetStringParam(GetShellHandle(), PARAM_REVERESD_NAME_CURR_PARAMETER),
+        "ut.begetctl.parent");
+}
+
+HWTEST_F(BegetctlParamBasicTest, ParamLs_ExistingParameter_ShowsParameterInfo, TestSize.Level1)
+{
+    SystemWriteParam("ut.begetctl.ls.leaf", "1");
+    TestSetParamCheckResult("ut.begetctl.ls.", 0777, 0);
+    char arg0[] = "param";
+    char arg1[] = "ls";
+    char arg2[] = "ut.begetctl.ls.leaf";
+    char* args[] = {arg0, arg1, arg2, nullptr};
+
+    int ret = BShellEnvDirectExecute(GetShellHandle(), 3, args);
+
+    EXPECT_EQ(ret, 0);
 }
 
 } // namespace init_ut

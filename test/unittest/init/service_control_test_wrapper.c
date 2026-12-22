@@ -15,9 +15,35 @@
 
 #include "init/service_control_test.h"
 
+#include <stdbool.h>
+#include <string.h>
+
 #include "init_param.h"
 
+extern int __real_SystemSetParameter(const char *name, const char *value);  // NOLINT
+extern int __real_SystemWaitParameter(const char *name, const char *value, int32_t timeout);  // NOLINT
+extern int __real_SystemWriteParam(const char *name, const char *value);  // NOLINT
+
+static bool IsIgnoredRebootParam(const char *name)
+{
+    return (name != NULL) && ((strcmp(name, "startup.device.ctl") == 0) ||
+        (strcmp(name, "ohos.startup.powerctrl") == 0) || (strcmp(name, "reboot.ut") == 0));
+}
+
+static int IgnoreDeviceCtlParam(const char *name, const char *value)
+{
+    if (IsIgnoredRebootParam(name)) {
+        return 0;
+    }
+    return __real_SystemSetParameter(name, value);
+}
+
 static ServiceControlSetParamFunc g_testServiceControlSetParamFunc = NULL;
+static ServiceControlWaitParamFunc g_testServiceControlWaitParamFunc = NULL;
+void TestSetServiceControlWaitParamFunc(ServiceControlWaitParamFunc func)
+{
+    g_testServiceControlWaitParamFunc = func;
+}
 
 void TestSetServiceControlParamFunc(ServiceControlSetParamFunc func)
 {
@@ -29,9 +55,6 @@ static ByUserWaitParamFunc g_testByUserWaitParamFunc = NULL;
 static ByUserSetParamFunc g_testByUserSetParamFunc = NULL;
 #endif
 
-extern int __real_SystemSetParameter(const char *name, const char *value);  // NOLINT
-extern int __real_SystemWaitParameter(const char *name, const char *value, int32_t timeout);  // NOLINT
-
 static int TestSystemSetParameter(const char *name, const char *value)
 {
     if (g_testServiceControlSetParamFunc != NULL) {
@@ -42,11 +65,14 @@ static int TestSystemSetParameter(const char *name, const char *value)
         return g_testByUserSetParamFunc(name, value);
     }
 #endif
-    return __real_SystemSetParameter(name, value);
+    return IgnoreDeviceCtlParam(name, value);
 }
 
 static int TestSystemWaitParameter(const char *name, const char *value, int32_t timeout)
 {
+    if (g_testServiceControlWaitParamFunc != NULL) {
+        return g_testServiceControlWaitParamFunc(name, value, timeout);
+    }
 #ifdef SUPPORT_SA_MULTI_USER
     if (g_testByUserWaitParamFunc != NULL) {
         return g_testByUserWaitParamFunc(name, value, timeout);
@@ -63,6 +89,11 @@ int __wrap_SystemSetParameter(const char *name, const char *value)  // NOLINT
 int __wrap_SystemWaitParameter(const char *name, const char *value, int32_t timeout)  // NOLINT
 {
     return TestSystemWaitParameter(name, value, timeout);
+}
+
+int __wrap_SystemWriteParam(const char *name, const char *value)  // NOLINT
+{
+    return __real_SystemWriteParam(name, value);
 }
 
 #define SystemSetParameter TestSystemSetParameter  // NOLINT

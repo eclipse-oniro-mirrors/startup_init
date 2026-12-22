@@ -26,9 +26,12 @@
  */
 
 #include "begetctl.h"
+#include "func_wrapper.h"
+#include "mock/begetctl_test_hooks.h"
 #include "param_stub.h"
 #include "securec.h"
 #include "shell.h"
+#include "shell_bas.h"
 
 using namespace std;
 using namespace testing::ext;
@@ -42,10 +45,19 @@ class BegetctlAdvancedCoverageTest : public testing::Test {
 protected:
     void SetUp() override
     {
+        ResetBegetctlCoverageHooks();
+        HookSandbox(true, 0);
+        HookCmdClient();
+        HookPty(0);
+        HookLoop();
+        HookExecve(0);
         BShellParamCmdRegister(GetShellHandle(), 0);
     }
 
-    void TearDown() override {}
+    void TearDown() override
+    {
+        ResetBegetctlCoverageHooks();
+    }
 };
 
 // ============================================================================
@@ -761,6 +773,605 @@ HWTEST_F(BegetctlAdvancedCoverageTest, PartitionSlot_WithInvalidSlot_HandlesGrac
 
     // Assert
     EXPECT_EQ(ret, 0);
+}
+
+static int32_t g_utShellExecCount = 0;
+static int32_t g_utShellKeyCount = 0;
+
+static int32_t UtShellInput(char *data, int32_t len)
+{
+    if (data != nullptr && len > 0) {
+        data[0] = 0;
+    }
+    return 0;
+}
+
+static int32_t UtShellExec(BShellHandle handle, int32_t argc, char **argv)
+{
+    g_utShellExecCount++;
+    return 0;
+}
+
+static int32_t UtShellKey(BShellHandle handle, uint8_t code)
+{
+    g_utShellKeyCount++;
+    return 0;
+}
+
+class BegetctlShellBasCoverageTest : public testing::Test {
+protected:
+    void SetUp() override
+    {
+        g_utShellExecCount = 0;
+        g_utShellKeyCount = 0;
+        BShellInfo info = {const_cast<char *>("ut#"), UtShellInput};
+        ASSERT_EQ(BShellEnvInit(&handle_, &info), 0);
+    }
+
+    void TearDown() override
+    {
+        if (handle_ != nullptr) {
+            UpdateCallocFunc(nullptr);
+        UpdateStrdupFunc(nullptr);
+        UpdateStrcpySFunc(nullptr);
+        UpdateMemcpySFunc(nullptr);
+        BShellEnvDestory(handle_);
+            handle_ = nullptr;
+        }
+    }
+
+    void SetBuffer(const char *input, uint16_t cursor)
+    {
+        BShellEnv *shell = static_cast<BShellEnv *>(handle_);
+        ASSERT_EQ(strcpy_s(shell->buffer, sizeof(shell->buffer), input), EOK);
+        shell->length = static_cast<uint16_t>(strlen(input));
+        shell->cursor = cursor;
+    }
+
+    void Enter(const char *input)
+    {
+        SetBuffer(input, static_cast<uint16_t>(strlen(input)));
+        BShellEnvProcessInput(handle_, '\n');
+    }
+
+    void ResetState(void)
+    {
+        BShellEnv *shell = static_cast<BShellEnv *>(handle_);
+        shell->length = static_cast<uint16_t>(strlen("ab"));
+        shell->cursor = 0;
+        shell->shellState = BSH_IN_NORMAL;
+        strcpy_s(shell->buffer, sizeof(shell->buffer), "ab");
+    }
+
+    BShellHandle handle_ = nullptr;
+};
+
+HWTEST_F(BegetctlShellBasCoverageTest, ShellBas_ErrStringOutputAndKeys_AllBranches, TestSize.Level1)
+{
+    EXPECT_NE(BShellEnvErrString(handle_, BSH_SHELL_INFO), nullptr);
+    EXPECT_NE(BShellEnvErrString(handle_, BSH_CMD_TOO_LONG), nullptr);
+    EXPECT_NE(BShellEnvErrString(handle_, BSH_SHOW_CMD_LIST), nullptr);
+    EXPECT_NE(BShellEnvErrString(handle_, BSH_CMD_NOT_EXIST), nullptr);
+    EXPECT_STREQ(BShellEnvErrString(handle_, 0x1234), "System unknown err 0x00001234");
+
+    EXPECT_EQ(BShellEnvOutputPrompt(handle_, "ut#"), 0);
+    char longPrompt[64];
+    ASSERT_EQ(memset_s(longPrompt, sizeof(longPrompt), 'x', sizeof(longPrompt) - 1), EOK);
+    longPrompt[sizeof(longPrompt) - 1] = '\0';
+    EXPECT_EQ(BShellEnvOutputPrompt(handle_, longPrompt), 0);
+    BShellEnv *shell = static_cast<BShellEnv *>(handle_);
+    EXPECT_EQ(strlen(shell->prompt), BSH_CMD_NAME_END);
+    BShellEnvOutputByte(handle_, 'x');
+    BShellEnvOutputResult(handle_, 0);
+    BShellEnvOutputResult(handle_, 1);
+
+    EXPECT_NE(BShellEnvGetDefaultKey(BSH_KEY_LF), nullptr);
+    EXPECT_NE(BShellEnvGetDefaultKey(BSH_KEY_CR), nullptr);
+    EXPECT_NE(BShellEnvGetDefaultKey(BSH_KEY_TAB), nullptr);
+    EXPECT_NE(BShellEnvGetDefaultKey(BSH_KEY_BACKSPACE), nullptr);
+    EXPECT_NE(BShellEnvGetDefaultKey(BSH_KEY_DELETE), nullptr);
+    EXPECT_NE(BShellEnvGetDefaultKey(BSH_KEY_CTRLC), nullptr);
+    EXPECT_NE(BShellEnvGetDefaultKey(BSH_KEY_ESC), nullptr);
+    EXPECT_EQ(BShellEnvGetDefaultKey(0x7E), nullptr);
+    EXPECT_EQ(BShellEnvRegisterKeyHandle(handle_, 'z', UtShellKey), 0);
+    EXPECT_EQ(BShellEnvRegisterKeyHandle(handle_, 'y', UtShellKey), 0);
+    EXPECT_NE(BShellEnvGetKey(handle_, 'z'), nullptr);
+    BShellEnvProcessInput(handle_, 'z');
+    EXPECT_EQ(g_utShellKeyCount, 1);
+    BShellEnvProcessInput(handle_, 'y');
+    EXPECT_EQ(g_utShellKeyCount, 2);
+    EXPECT_EQ(BShellEnvGetKey(handle_, 'q'), nullptr);
+    EXPECT_EQ(BShellEnvOutputString(handle_, "ut"), 2);
+}
+
+HWTEST_F(BegetctlShellBasCoverageTest, ShellBas_RegisterCmdAndGetCmd_Matrix, TestSize.Level1)
+{
+    CmdInfo plain = {const_cast<char *>("utplain"), UtShellExec, nullptr, nullptr, nullptr};
+    CmdInfo described = {const_cast<char *>("utdesc"), UtShellExec, const_cast<char *>("d"),
+        const_cast<char *>("h"), nullptr};
+    CmdInfo pair = {const_cast<char *>("utpair"), UtShellExec, const_cast<char *>("d"),
+        const_cast<char *>("h"), const_cast<char *>("utpair a")};
+    CmdInfo five = {const_cast<char *>("utfive"), UtShellExec, const_cast<char *>("d"),
+        const_cast<char *>("h"), const_cast<char *>("utfive a b c d")};
+    EXPECT_EQ(BShellEnvRegisterCmd(handle_, &plain), 0);
+    EXPECT_EQ(BShellEnvRegisterCmd(handle_, &described), 0);
+    EXPECT_EQ(BShellEnvRegisterCmd(handle_, &pair), 0);
+    EXPECT_EQ(BShellEnvRegisterCmd(handle_, &five), 0);
+    EXPECT_EQ(BShellEnvStart(handle_), 0);
+
+    char *plainLookup[] = {const_cast<char *>("utplain"), nullptr};
+    char *pairLookup[] = {const_cast<char *>("utpair"), const_cast<char *>("a"), const_cast<char *>("extra"), nullptr};
+    char *pairMatch[] = {const_cast<char *>("utpair"), const_cast<char *>("a"), nullptr};
+    char *pairMismatch[] = {const_cast<char *>("utpair"), const_cast<char *>("x"), nullptr};
+    char *slashLookup[] = {const_cast<char *>("x/utpair"), const_cast<char *>("a"), nullptr};
+    char *fiveLookup[] = {const_cast<char *>("utfive"), const_cast<char *>("a"), const_cast<char *>("b"),
+        const_cast<char *>("c"), const_cast<char *>("d"), nullptr};
+    char *fiveMismatch[] = {const_cast<char *>("utfive"), const_cast<char *>("a"),
+        const_cast<char *>("b"), const_cast<char *>("c"), const_cast<char *>("x"), nullptr};
+    EXPECT_NE(BShellEnvGetCmd(handle_, 1, plainLookup), nullptr);
+    EXPECT_NE(BShellEnvGetCmd(handle_, 3, pairLookup), nullptr);
+    EXPECT_NE(BShellEnvGetCmd(handle_, 2, pairMatch), nullptr);
+    EXPECT_EQ(BShellEnvGetCmd(handle_, 2, pairMismatch), nullptr);
+    EXPECT_NE(BShellEnvGetCmd(handle_, 2, slashLookup), nullptr);
+    EXPECT_NE(BShellEnvGetCmd(handle_, 5, fiveLookup), nullptr);
+    EXPECT_EQ(BShellEnvGetCmd(handle_, 5, fiveMismatch), nullptr);
+}
+
+HWTEST_F(BegetctlShellBasCoverageTest, ShellBas_InputParsingAndEnter_AllPaths, TestSize.Level1)
+{
+    CmdInfo pair = {const_cast<char *>("utpair"), UtShellExec, const_cast<char *>("d"),
+        const_cast<char *>("h"), const_cast<char *>("utpair a")};
+    ASSERT_EQ(BShellEnvRegisterCmd(handle_, &pair), 0);
+    ASSERT_EQ(BShellEnvSetParam(handle_, "$ut.p", "d", PARAM_STRING, const_cast<char *>("7")), 0);
+
+    Enter("\"a b\" c,d\te");
+    EXPECT_EQ(static_cast<BShellEnv *>(handle_)->argc, 4);
+
+    Enter("");
+    Enter(" , \t");
+    EXPECT_EQ(static_cast<BShellEnv *>(handle_)->argc, 0);
+
+    BShellEnv *shell = static_cast<BShellEnv *>(handle_);
+    ASSERT_EQ(memcpy_s(shell->buffer, sizeof(shell->buffer), "a\0b ", 4), EOK);
+    shell->length = 4;
+    shell->cursor = 4;
+    BShellEnvProcessInput(handle_, '\n');
+    EXPECT_EQ(shell->argc, 2);
+
+    Enter("a\\bc d");
+    EXPECT_EQ(shell->argc, 2);
+    Enter("help");
+    Enter("$ut.p");
+    Enter("bogus");
+    Enter("utpair a");
+    EXPECT_EQ(g_utShellExecCount, 1);
+}
+
+HWTEST_F(BegetctlShellBasCoverageTest, ShellBas_BackspaceAndNormalInsert_AllCursorPositions, TestSize.Level1)
+{
+    BShellEnv *shell = static_cast<BShellEnv *>(handle_);
+    shell->length = 0;
+    shell->cursor = 0;
+    BShellEnvProcessInput(handle_, '\b');
+
+    SetBuffer("abc", 3);
+    BShellEnvProcessInput(handle_, '\b');
+    EXPECT_EQ(shell->length, 2);
+    EXPECT_EQ(shell->buffer[2], '\0');
+
+    SetBuffer("abcd", 2);
+    BShellEnvProcessInput(handle_, '\b');
+    EXPECT_STREQ(shell->buffer, "acd");
+    EXPECT_EQ(shell->cursor, 1);
+
+    SetBuffer("abc", 0);
+    BShellEnvProcessInput(handle_, '\b');
+    EXPECT_STREQ(shell->buffer, "abc");
+
+    BShellEnvProcessInput(handle_, 0);
+    SetBuffer("ac", 1);
+    BShellEnvProcessInput(handle_, 'b');
+    EXPECT_STREQ(shell->buffer, "abc");
+    EXPECT_EQ(shell->cursor, 2);
+
+    shell->length = BSH_COMMAND_MAX_LENGTH - 1;
+    shell->cursor = shell->length;
+    BShellEnvProcessInput(handle_, 'x');
+    EXPECT_EQ(shell->length, BSH_COMMAND_MAX_LENGTH - 1);
+}
+
+HWTEST_F(BegetctlShellBasCoverageTest, ShellBas_AnsiStateMachine_AllDirections, TestSize.Level1)
+{
+    BShellEnv *shell = static_cast<BShellEnv *>(handle_);
+
+    ResetState();
+    BShellEnvProcessInput(handle_, '\x1B');
+    EXPECT_EQ(shell->shellState, BSH_ANSI_ESC);
+    BShellEnvProcessInput(handle_, '[');
+    EXPECT_EQ(shell->shellState, BSH_ANSI_CSI);
+    BShellEnvProcessInput(handle_, 0x43);
+    EXPECT_EQ(shell->cursor, 1);
+    EXPECT_EQ(shell->shellState, BSH_IN_NORMAL);
+
+    ResetState();
+    shell->cursor = shell->length;
+    BShellEnvProcessInput(handle_, '\x1B');
+    BShellEnvProcessInput(handle_, '[');
+    BShellEnvProcessInput(handle_, 0x43);
+    EXPECT_EQ(shell->cursor, 2);
+
+    ResetState();
+    shell->cursor = 1;
+    BShellEnvProcessInput(handle_, '\x1B');
+    BShellEnvProcessInput(handle_, '[');
+    BShellEnvProcessInput(handle_, 0x44);
+    EXPECT_EQ(shell->cursor, 0);
+
+    ResetState();
+    BShellEnvProcessInput(handle_, '\x1B');
+    BShellEnvProcessInput(handle_, '[');
+    BShellEnvProcessInput(handle_, 0x44);
+    EXPECT_EQ(shell->cursor, 0);
+
+    ResetState();
+    BShellEnvProcessInput(handle_, '\x1B');
+    BShellEnvProcessInput(handle_, '[');
+    BShellEnvProcessInput(handle_, 0x41);
+    EXPECT_EQ(shell->shellState, BSH_IN_NORMAL);
+
+    ResetState();
+    BShellEnvProcessInput(handle_, '\x1B');
+    BShellEnvProcessInput(handle_, '[');
+    BShellEnvProcessInput(handle_, 0x42);
+    EXPECT_EQ(shell->shellState, BSH_IN_NORMAL);
+
+    ResetState();
+    BShellEnvProcessInput(handle_, '\x1B');
+    BShellEnvProcessInput(handle_, '[');
+    BShellEnvProcessInput(handle_, 'Z');
+    EXPECT_EQ(shell->shellState, BSH_IN_NORMAL);
+
+    ResetState();
+    BShellEnvProcessInput(handle_, '\x1B');
+    BShellEnvProcessInput(handle_, 'x');
+    EXPECT_EQ(shell->shellState, BSH_IN_NORMAL);
+}
+
+HWTEST_F(BegetctlShellBasCoverageTest, ShellBas_ParamCrud_AllTypesAndEdges, TestSize.Level1)
+{
+    EXPECT_EQ(BShellEnvSetParam(handle_, "ut.s", "d", PARAM_STRING, const_cast<char *>("one")), 0);
+    EXPECT_STREQ(BShellEnvGetStringParam(handle_, "ut.s"), "one");
+    EXPECT_EQ(BShellEnvSetParam(handle_, "ut.s", nullptr, PARAM_STRING, const_cast<char *>("two")), 0);
+    EXPECT_STREQ(BShellEnvGetStringParam(handle_, "ut.s"), "two");
+
+    BShellParam *param = const_cast<BShellParam *>(BShellEnvGetParam(handle_, "ut.s"));
+    ASSERT_NE(param, nullptr);
+    free(param->value.string);
+    param->value.string = nullptr;
+    EXPECT_EQ(BShellEnvSetParam(handle_, "ut.s", nullptr, PARAM_STRING, const_cast<char *>("three")), 0);
+
+    uint32_t value = 7;
+    EXPECT_EQ(BShellEnvSetParam(handle_, "ut.i", nullptr, PARAM_INT32, &value), 0);
+    EXPECT_STREQ(BShellEnvGetStringParam(handle_, "ut.i"), "");
+    EXPECT_EQ(BShellEnvSetParam(handle_, "ut.s", nullptr, PARAM_INT32, &value), BSH_INVALID_PARAM);
+    EXPECT_STREQ(BShellEnvGetStringParam(handle_, "missing"), "");
+    EXPECT_EQ(BShellEnvGetParam(handle_, "missing"), nullptr);
+    EXPECT_NE(BShellEnvGetReservedParam(handle_, PARAM_REVERESD_NAME_CURR_PARAMETER), nullptr);
+    EXPECT_EQ(BShellEnvGetReservedParam(handle_, "ut.unknown"), nullptr);
+}
+
+HWTEST_F(BegetctlShellBasCoverageTest, ShellBas_DestoryWithoutPrompt_HandlesNullFields, TestSize.Level1)
+{
+    BShellEnv *shell = static_cast<BShellEnv *>(handle_);
+    ASSERT_NE(shell, nullptr);
+    free(shell->prompt);
+    shell->prompt = nullptr;
+    EXPECT_EQ(shell->prompt, nullptr);
+    EXPECT_NO_FATAL_FAILURE(BShellEnvDestory(handle_));
+    handle_ = nullptr;
+}
+
+HWTEST_F(BegetctlShellBasCoverageTest, ShellBas_NullHandles_ReturnInvalidArgument, TestSize.Level1)
+{
+    EXPECT_EQ(BShellEnvInit(nullptr, nullptr), BSH_INVALID_PARAM);
+    BShellHandle handle = nullptr;
+    EXPECT_EQ(BShellEnvInit(&handle, nullptr), BSH_INVALID_PARAM);
+    BShellInfo info = {nullptr, UtShellInput};
+    EXPECT_EQ(BShellEnvInit(&handle, &info), BSH_INVALID_PARAM);
+    EXPECT_EQ(BShellEnvStart(nullptr), BSH_INVALID_PARAM);
+    EXPECT_EQ(BShellCmdHelp(nullptr, 0, nullptr), BSH_INVALID_PARAM);
+    EXPECT_EQ(BShellEnvOutput(nullptr, const_cast<char *>("%s"), "test"), BSH_INVALID_PARAM);
+    EXPECT_EQ(BShellEnvOutputPrompt(nullptr, "test"), BSH_INVALID_PARAM);
+    EXPECT_EQ(BShellEnvOutputPrompt(handle_, nullptr), BSH_INVALID_PARAM);
+    EXPECT_STREQ(BShellEnvErrString(nullptr, -1), "System unknown err");
+    EXPECT_EQ(BShellEnvGetCmd(nullptr, 0, nullptr), nullptr);
+    EXPECT_EQ(BShellEnvOutputString(nullptr, "test"), BSH_INVALID_PARAM);
+    EXPECT_EQ(BShellEnvRegisterKeyHandle(nullptr, 'z', UtShellKey), BSH_INVALID_PARAM);
+    EXPECT_EQ(BShellEnvRegisterKeyHandle(handle_, 'z', nullptr), BSH_INVALID_PARAM);
+    EXPECT_EQ(BShellEnvGetKey(nullptr, 'z'), nullptr);
+    EXPECT_EQ(BShellEnvSetParam(nullptr, "p", nullptr, PARAM_STRING, const_cast<char *>("v")), BSH_INVALID_PARAM);
+    EXPECT_EQ(BShellEnvSetParam(handle_, nullptr, nullptr, PARAM_STRING, const_cast<char *>("v")), BSH_INVALID_PARAM);
+    EXPECT_EQ(BShellEnvSetParam(handle_, "p", nullptr, PARAM_STRING, nullptr), BSH_INVALID_PARAM);
+    EXPECT_EQ(BShellEnvGetParam(nullptr, "p"), nullptr);
+    EXPECT_STREQ(BShellEnvGetStringParam(nullptr, "p"), "");
+    EXPECT_EQ(BShellEnvGetReservedParam(nullptr, "p"), nullptr);
+    EXPECT_EQ(BShellEnvDirectExecute(nullptr, 0, nullptr), -1);
+}
+
+HWTEST_F(BegetctlShellBasCoverageTest, ShellBas_InvalidCommandMetadata_RejectsRegistration, TestSize.Level1)
+{
+    CmdInfo info = {const_cast<char *>("x"), UtShellExec, nullptr, nullptr, nullptr};
+    EXPECT_EQ(BShellEnvRegisterCmd(nullptr, &info), BSH_INVALID_PARAM);
+    EXPECT_EQ(BShellEnvRegisterCmd(handle_, nullptr), BSH_INVALID_PARAM);
+    info.name = nullptr;
+    EXPECT_EQ(BShellEnvRegisterCmd(handle_, &info), BSH_INVALID_PARAM);
+    info.name = const_cast<char *>("x");
+    info.executer = nullptr;
+    EXPECT_EQ(BShellEnvRegisterCmd(handle_, &info), BSH_INVALID_PARAM);
+    info.executer = UtShellExec;
+    info.multikey = const_cast<char *>("    ");
+    EXPECT_EQ(BShellEnvRegisterCmd(handle_, &info), BSH_SYSTEM_ERR);
+    info.multikey = const_cast<char *>("singleword");
+    ASSERT_EQ(BShellEnvRegisterCmd(handle_, &info), 0);
+    char *args[] = {info.name, nullptr};
+    BShellCommand *cmd = BShellEnvGetCmd(handle_, 1, args);
+    ASSERT_NE(cmd, nullptr);
+    EXPECT_EQ(cmd->multikey, nullptr);
+    EXPECT_EQ(cmd->argStart, 0);
+}
+
+HWTEST_F(BegetctlShellBasCoverageTest, ShellBas_InvalidParameterType_IsRejected, TestSize.Level1)
+{
+    int value = 1;
+    EXPECT_EQ(BShellEnvSetParam(handle_, "invalid", nullptr,
+        static_cast<BShellParamType>(PARAM_STRING + 1), &value), BSH_INVALID_PARAM);
+    EXPECT_EQ(BShellEnvGetParam(handle_, "invalid"), nullptr);
+}
+
+HWTEST_F(BegetctlShellBasCoverageTest, ShellBas_LoopWithInvalidInput_Returns, TestSize.Level1)
+{
+    EXPECT_NO_FATAL_FAILURE(BShellEnvLoop(nullptr));
+    BShellEnv *shell = static_cast<BShellEnv *>(handle_);
+    shell->input = nullptr;
+    EXPECT_NO_FATAL_FAILURE(BShellEnvLoop(handle_));
+    EXPECT_EQ(shell->length, 0);
+    EXPECT_EQ(shell->shellState, BSH_IN_NORMAL);
+}
+
+static int g_utAllocCallCount = 0;
+static int g_utAllocFailAt = 1;
+
+static void *UtFailCalloc(size_t count, size_t size)
+{
+    if (++g_utAllocCallCount == g_utAllocFailAt) {
+        return nullptr;
+    }
+    return __real_calloc(count, size);
+}
+
+static char *UtFailStrdup(const char *value)
+{
+    if (++g_utAllocCallCount == g_utAllocFailAt) {
+        return nullptr;
+    }
+    return __real_strdup(value);
+}
+
+static int UtFailStrcpy(char *dest, size_t size, const char *src)
+{
+    return -1;
+}
+
+static int UtFailMemcpy(void *dest, size_t size, const void *src, size_t count)
+{
+    return -1;
+}
+
+HWTEST_F(BegetctlShellBasCoverageTest, ShellBas_InitAllocationFailures_ReturnError, TestSize.Level1)
+{
+    BShellInfo info = {const_cast<char *>("ut#"), UtShellInput};
+    BShellHandle handle = nullptr;
+    g_utAllocCallCount = 0;
+    g_utAllocFailAt = 1;
+    UpdateCallocFunc(UtFailCalloc);
+    int ret = BShellEnvInit(&handle, &info);
+    UpdateCallocFunc(nullptr);
+    EXPECT_EQ(ret, BSH_INVALID_PARAM);
+    EXPECT_EQ(handle, nullptr);
+
+    g_utAllocCallCount = 0;
+    UpdateStrdupFunc(UtFailStrdup);
+    ret = BShellEnvInit(&handle, &info);
+    UpdateStrdupFunc(nullptr);
+    EXPECT_EQ(ret, BSH_INVALID_PARAM);
+    EXPECT_EQ(handle, nullptr);
+}
+
+HWTEST_F(BegetctlShellBasCoverageTest, ShellBas_CommandAllocationFailures_LeaveNoCommand, TestSize.Level1)
+{
+    CmdInfo info = {const_cast<char *>("utcmd"), UtShellExec, const_cast<char *>("desc"),
+        const_cast<char *>("help"), const_cast<char *>("utcmd sub")};
+    g_utAllocCallCount = 0;
+    g_utAllocFailAt = 1;
+    UpdateCallocFunc(UtFailCalloc);
+    int ret = BShellEnvRegisterCmd(handle_, &info);
+    UpdateCallocFunc(nullptr);
+    EXPECT_EQ(ret, BSH_INVALID_PARAM);
+
+    for (int failAt : {1, 2, 3}) {
+        g_utAllocCallCount = 0;
+        g_utAllocFailAt = failAt;
+        UpdateStrdupFunc(UtFailStrdup);
+        ret = BShellEnvRegisterCmd(handle_, &info);
+        UpdateStrdupFunc(nullptr);
+        EXPECT_EQ(ret, BSH_SYSTEM_ERR);
+    }
+    char sub[] = "sub";
+    char *args[] = {info.name, sub, nullptr};
+    EXPECT_EQ(BShellEnvGetCmd(handle_, 2, args), nullptr);
+}
+
+HWTEST_F(BegetctlShellBasCoverageTest, ShellBas_KeyAndParameterAllocationFailures_ReturnError, TestSize.Level1)
+{
+    g_utAllocFailAt = 1;
+    g_utAllocCallCount = 0;
+    UpdateCallocFunc(UtFailCalloc);
+    int ret = BShellEnvRegisterKeyHandle(handle_, 'z', UtShellKey);
+    UpdateCallocFunc(nullptr);
+    EXPECT_EQ(ret, BSH_INVALID_PARAM);
+    EXPECT_EQ(BShellEnvGetKey(handle_, 'z'), nullptr);
+
+    int value = 1;
+    g_utAllocCallCount = 0;
+    UpdateCallocFunc(UtFailCalloc);
+    ret = BShellEnvSetParam(handle_, "ut.fail", nullptr, PARAM_INT32, &value);
+    UpdateCallocFunc(nullptr);
+    EXPECT_EQ(ret, BSH_SYSTEM_ERR);
+    EXPECT_EQ(BShellEnvGetParam(handle_, "ut.fail"), nullptr);
+}
+
+HWTEST_F(BegetctlShellBasCoverageTest, ShellBas_StringAllocationFailures_ReturnError, TestSize.Level1)
+{
+    g_utAllocFailAt = 1;
+    g_utAllocCallCount = 0;
+    UpdateStrdupFunc(UtFailStrdup);
+    int ret = BShellEnvOutputPrompt(handle_, "ut.new#");
+    UpdateStrdupFunc(nullptr);
+    EXPECT_EQ(ret, BSH_INVALID_PARAM);
+
+    g_utAllocCallCount = 0;
+    UpdateStrdupFunc(UtFailStrdup);
+    ret = BShellEnvSetParam(handle_, "ut.desc", "desc", PARAM_STRING, const_cast<char *>("value"));
+    UpdateStrdupFunc(nullptr);
+    EXPECT_EQ(ret, BSH_SYSTEM_ERR);
+    EXPECT_EQ(BShellEnvGetParam(handle_, "ut.desc"), nullptr);
+
+    g_utAllocCallCount = 0;
+    UpdateStrdupFunc(UtFailStrdup);
+    ret = BShellEnvSetParam(handle_, "ut.value", nullptr, PARAM_STRING, const_cast<char *>("value"));
+    UpdateStrdupFunc(nullptr);
+    EXPECT_EQ(ret, BSH_SYSTEM_ERR);
+    EXPECT_EQ(BShellEnvGetParam(handle_, "ut.value"), nullptr);
+}
+
+HWTEST_F(BegetctlShellBasCoverageTest, ShellBas_CopyFailures_ReturnErrorAndLeaveNoEntry, TestSize.Level1)
+{
+    CmdInfo info = {const_cast<char *>("utcopy"), UtShellExec, nullptr, nullptr, nullptr};
+    UpdateStrcpySFunc(UtFailStrcpy);
+    int ret = BShellEnvRegisterCmd(handle_, &info);
+    UpdateStrcpySFunc(nullptr);
+    EXPECT_EQ(ret, -1);
+    char *args[] = {info.name, nullptr};
+    EXPECT_EQ(BShellEnvGetCmd(handle_, 1, args), nullptr);
+
+    int value = 1;
+    UpdateStrcpySFunc(UtFailStrcpy);
+    ret = BShellEnvSetParam(handle_, "ut.copy", nullptr, PARAM_INT32, &value);
+    UpdateStrcpySFunc(nullptr);
+    EXPECT_EQ(ret, -1);
+    EXPECT_EQ(BShellEnvGetParam(handle_, "ut.copy"), nullptr);
+
+    UpdateMemcpySFunc(UtFailMemcpy);
+    ret = BShellEnvSetParam(handle_, "ut.memcpy", nullptr, PARAM_INT32, &value);
+    UpdateMemcpySFunc(nullptr);
+    EXPECT_EQ(ret, BSH_SYSTEM_ERR);
+    EXPECT_EQ(BShellEnvGetParam(handle_, "ut.memcpy"), nullptr);
+}
+
+HWTEST_F(BegetctlShellBasCoverageTest, ShellBas_DefaultKeyCallbacks_RejectNullShell, TestSize.Level1)
+{
+    const uint8_t keys[] = {BSH_KEY_LF, BSH_KEY_TAB, BSH_KEY_BACKSPACE, BSH_KEY_CTRLC, BSH_KEY_ESC};
+    for (uint8_t code : keys) {
+        BShellKey *key = BShellEnvGetDefaultKey(code);
+        ASSERT_NE(key, nullptr);
+        ASSERT_NE(key->keyHandle, nullptr);
+        EXPECT_EQ(key->keyHandle(nullptr, code), BSH_INVALID_PARAM);
+    }
+    EXPECT_NO_FATAL_FAILURE(BShellEnvProcessInput(nullptr, 'x'));
+    EXPECT_NO_FATAL_FAILURE(BShellEnvOutputByte(nullptr, 'x'));
+    EXPECT_NO_FATAL_FAILURE(BShellEnvDestory(nullptr));
+}
+
+HWTEST_F(BegetctlShellBasCoverageTest, ShellBas_TooManyArgumentsAndTrailingEscape_AreHandled, TestSize.Level1)
+{
+    CmdInfo info = {const_cast<char *>("ut"), UtShellExec, nullptr, nullptr, nullptr};
+    ASSERT_EQ(BShellEnvRegisterCmd(handle_, &info), 0);
+    for (char value : std::string("ut 1 2 3 4 5 6 7 8 9 10")) {
+        BShellEnvProcessInput(handle_, value);
+    }
+    BShellEnvProcessInput(handle_, BSH_KEY_CR);
+    BShellEnv *shell = static_cast<BShellEnv *>(handle_);
+    EXPECT_EQ(shell->argc, BSH_PARAMETER_MAX_NUMBER);
+    EXPECT_EQ(g_utShellExecCount, 1);
+    for (char value : std::string("ut \\")) {
+        BShellEnvProcessInput(handle_, value);
+    }
+    BShellEnvProcessInput(handle_, BSH_KEY_CR);
+    EXPECT_EQ(shell->argc, 2);
+    EXPECT_STREQ(shell->args[1], "\\");
+    EXPECT_EQ(g_utShellExecCount, 2);
+}
+
+HWTEST_F(BegetctlShellBasCoverageTest, ShellBas_ActualInput_ReadsOneCharacter, TestSize.Level1)
+{
+    BShellHandle handle = GetShellHandle();
+    ASSERT_NE(handle, nullptr);
+    ASSERT_NE(handle->input, nullptr);
+    ASSERT_EQ(ungetc('x', stdin), 'x');
+    char data = 0;
+    EXPECT_EQ(handle->input(&data, 1), 1);
+    EXPECT_EQ(data, 'x');
+}
+
+HWTEST_F(BegetctlAdvancedCoverageTest, Dac_MissingNameAndUnknownGroup_ReportFailure, TestSize.Level1)
+{
+    char dac[] = "dac";
+    char uid[] = "uid";
+    char gid[] = "gid";
+    char missing[] = "ut-no-such-group-2026";
+    char *missingName[] = {dac, uid, nullptr};
+    char *unknownGroup[] = {dac, gid, missing, nullptr};
+    StartStdoutCapture();
+    EXPECT_EQ(BShellEnvDirectExecute(GetShellHandle(), 2, missingName), 0);
+    std::string output = StopStdoutCapture();
+    EXPECT_NE(output.find("Command list"), std::string::npos);
+    StartStdoutCapture();
+    EXPECT_EQ(BShellEnvDirectExecute(GetShellHandle(), 3, unknownGroup), 0);
+    output = StopStdoutCapture();
+    EXPECT_NE(output.find("getgrnam gid failed"), std::string::npos);
+}
+
+HWTEST_F(BegetctlAdvancedCoverageTest, LegacySetLog_Failures_DoNotReportSuccess, TestSize.Level1)
+{
+    char set[] = "set";
+    char log[] = "log";
+    char level[] = "level";
+    char *lookup[] = {set, log, level, nullptr};
+    BShellCommand *cmd = BShellEnvGetCmd(GetShellHandle(), 3, lookup);
+    ASSERT_NE(cmd, nullptr);
+    char value[] = "1";
+    char *args[] = {level, value, nullptr};
+    HookSetParamFailure("ohos.servicectrl.cmd", -1);
+    StartStdoutCapture();
+    EXPECT_EQ(cmd->executer(GetShellHandle(), 2, args), 0);
+    std::string output = StopStdoutCapture();
+    EXPECT_NE(output.find("Failed to set log level"), std::string::npos);
+    EXPECT_EQ(GetBegetctlHookCalls().setParam, 1);
+    StartStdoutCapture();
+    EXPECT_EQ(cmd->executer(nullptr, 2, args), 0);
+    output = StopStdoutCapture();
+    EXPECT_NE(output.find("Failed to set log level"), std::string::npos);
+    EXPECT_EQ(GetBegetctlHookCalls().setParam, 1);
+    for (size_t length : {size_t(PARAM_VALUE_LEN_MAX),
+        size_t(PARAM_VALUE_LEN_MAX - strlen("setloglevel ") - 1)}) {
+        std::string oversized(length, '0');
+        args[1] = const_cast<char *>(oversized.c_str());
+        StartStdoutCapture();
+        EXPECT_EQ(cmd->executer(GetShellHandle(), 2, args), 0);
+        output = StopStdoutCapture();
+        EXPECT_NE(output.find("Failed to set log level"), std::string::npos);
+        EXPECT_EQ(GetBegetctlHookCalls().setParam, 1);
+    }
 }
 
 } // namespace init_ut

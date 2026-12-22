@@ -35,6 +35,7 @@
 #include "param_stub.h"
 #include "securec.h"
 #include "shell.h"
+#include "shell_bas.h"
 
 using namespace std;
 using namespace testing::ext;
@@ -607,6 +608,20 @@ HWTEST_F(BegetctlServiceControlTest, StartPersistentService_WithoutServiceName_D
     EXPECT_EQ(BShellEnvDirectExecute(GetShellHandle(), 1, args), 0);
     EXPECT_STREQ(g_serviceCtrlParamName, "");
     EXPECT_STREQ(g_serviceCtrlParamValue, "");
+}
+
+HWTEST_F(BegetctlServiceControlTest, TimerStart_OverflowTimeout_ReturnsFailure, TestSize.Level1)
+{
+    char arg0[] = "timer_start";
+    char arg1[] = "test-service";
+    char arg2[] = "ww";
+    char* lookupArgs[] = {arg0, arg1, arg2, nullptr};
+    BShellCommand *command = BShellEnvGetCmd(GetShellHandle(), 3, lookupArgs);
+    ASSERT_NE(command, nullptr);
+
+    char overflow[] = "999999999999999999999999999999";
+    char* execArgs[] = {arg0, arg1, overflow, nullptr};
+    EXPECT_EQ(command->executer(GetShellHandle(), 3, execArgs), -1);
 }
 
 } // namespace init_ut
