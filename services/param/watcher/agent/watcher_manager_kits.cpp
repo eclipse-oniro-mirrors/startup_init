@@ -108,10 +108,10 @@ void WatcherManagerKits::ReAddWatcher(void)
     }
     WATCHER_LOGV("ReAddWatcher count %d ", count);
     WATCHER_CHECK(watcherManager != nullptr, return, "failed get watcher manager");
-    // add or get remote agent
-    uint32_t remoteWatcherId = GetRemoteWatcher();
-    WATCHER_CHECK(remoteWatcherId > 0, return, "failed get remote agent");
     std::lock_guard<std::mutex> lock(mutex_);
+    // add or get remote agent with mutex_ held, keep id consistent
+    uint32_t remoteWatcherId = GetRemoteWatcherLocked();
+    WATCHER_CHECK(remoteWatcherId > 0, return, "failed get remote agent");
     for (auto iter = watchers_.begin(); iter != watchers_.end(); iter++) {
         WATCHER_LOGI("Add old watcher keyPrefix %s ", iter->first.c_str());
         int ret = watcherManager->AddWatcher(iter->first, remoteWatcherId);
@@ -132,6 +132,12 @@ WatcherManagerKits::ParamWatcher *WatcherManagerKits::GetParamWatcher(const std:
 uint32_t WatcherManagerKits::GetRemoteWatcher(void)
 {
     std::lock_guard<std::mutex> lock(mutex_);
+    return GetRemoteWatcherLocked();
+}
+
+// must be called with mutex_ held
+uint32_t WatcherManagerKits::GetRemoteWatcherLocked(void)
+{
     if (remoteWatcher_ != nullptr) {
         return remoteWatcherId_;
     }
@@ -140,7 +146,11 @@ uint32_t WatcherManagerKits::GetRemoteWatcher(void)
     remoteWatcher_  = new RemoteWatcher(this);
     WATCHER_CHECK(remoteWatcher_ != nullptr, return 0, "Failed to create watcher");
     watcherManager->AddRemoteWatcher(getpid(), remoteWatcherId_, remoteWatcher_);
-    WATCHER_CHECK(remoteWatcherId_ != 0, return 0, "Failed to add watcher");
+    if (remoteWatcherId_ == 0) {
+        // keep cache consistent, avoid stale remoteWatcher_ blocking later re-register
+        remoteWatcher_ = nullptr;
+        return 0;
+    }
     return remoteWatcherId_;
 }
 
@@ -149,21 +159,22 @@ int32_t WatcherManagerKits::AddWatcher(const std::string &keyPrefix, ParameterCh
     auto watcherManager = GetService();
     WATCHER_CHECK_DUMPE(watcherManager != nullptr, return PARAM_WATCHER_GET_SERVICE_FAILED,
         "Failed to get watcher manager");
-
-    // add or get remote agent
-    uint32_t remoteWatcherId = GetRemoteWatcher();
-    WATCHER_CHECK_DUMPE(remoteWatcherId > 0, return -1, "Failed to get remote agent");
     ParamWatcherKitPtr watcher = nullptr;
+    uint32_t remoteWatcherId = 0;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        // must check
-        WATCHER_CHECK(remoteWatcherId > 0, return -1, "Failed to get remote agent");
+        // add or get remote agent with mutex_ held, keep id consistent
+        remoteWatcherId = GetRemoteWatcherLocked();
+        WATCHER_CHECK_DUMPE(remoteWatcherId > 0, return -1, "Failed to get remote agent");
         if (watchers_.find(keyPrefix) == watchers_.end()) {
             watcher = std::make_shared<ParamWatcher>(keyPrefix);
             WATCHER_CHECK(watcher != nullptr, return -1, "Failed to create watcher for %s", keyPrefix.c_str());
             int ret = watcher->AddParameterListener(callback, context);
             WATCHER_CHECK(ret == 0, return ret, "Failed to add callback for %s", keyPrefix.c_str());
             ret = watcherManager->AddWatcher(keyPrefix, remoteWatcherId);
+            // On failure keep the current agent: it may still hold other subscriptions,
+            // and server restart (the only way a valid id is lost) is recovered by
+            // ResetService -> ReAddWatcher, which re-adds every keyPrefix in watchers_.
             WATCHER_CHECK_DUMPE(ret == 0, return -1, "Failed to add watcher for %s", keyPrefix.c_str());
             watchers_[keyPrefix] = watcher;
         } else {
@@ -184,21 +195,22 @@ int32_t WatcherManagerKits::AddWatcherInImage(const std::string &keyPrefix, Para
     auto watcherManager = GetService();
     WATCHER_CHECK_DUMPE(watcherManager != nullptr, return PARAM_WATCHER_GET_SERVICE_FAILED,
         "Failed to get watcher manager");
-
-    // add or get remote agent
-    uint32_t remoteWatcherId = GetRemoteWatcher();
-    WATCHER_CHECK_DUMPE(remoteWatcherId > 0, return -1, "Failed to get remote agent");
     ParamWatcherKitPtr watcher = nullptr;
+    uint32_t remoteWatcherId = 0;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        // must check
-        WATCHER_CHECK(remoteWatcherId > 0, return -1, "Failed to get remote agent");
+        // add or get remote agent with mutex_ held, keep id consistent
+        remoteWatcherId = GetRemoteWatcherLocked();
+        WATCHER_CHECK_DUMPE(remoteWatcherId > 0, return -1, "Failed to get remote agent");
         if (watchers_.find(keyPrefix) == watchers_.end()) {
             watcher = std::make_shared<ParamWatcher>(keyPrefix);
             WATCHER_CHECK(watcher != nullptr, return -1, "Failed to create watcher for %s", keyPrefix.c_str());
             int ret = watcher->AddParameterListener(callback, context);
             WATCHER_CHECK(ret == 0, return ret, "Failed to add callback for %s", keyPrefix.c_str());
             ret = watcherManager->AddWatcherInImage(keyPrefix, remoteWatcherId);
+            // On failure keep the current agent: it may still hold other subscriptions,
+            // and server restart (the only way a valid id is lost) is recovered by
+            // ResetService -> ReAddWatcher, which re-adds every keyPrefix in watchers_.
             WATCHER_CHECK_DUMPE(ret == 0, return -1, "Failed to add watcher for %s", keyPrefix.c_str());
             watchers_[keyPrefix] = watcher;
         } else {

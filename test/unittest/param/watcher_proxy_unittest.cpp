@@ -568,6 +568,84 @@ HWTEST_F(WatcherProxyUnitTest, Init_TestProcessWatcherMessageInvalid_001, TestSi
     WatcherProxyUnitTest test;
     uint32_t watcherId = 0;
     test.TestAddRemoteWatcher(getpid(), watcherId);
+    ASSERT_NE(watcherId, 0u);
+    auto watcherManager = test.GetWatcherManager();
+    ASSERT_NE(watcherManager, nullptr);
+    // notify carries a watcher id with no matching watcher group: the message
+    // must be dropped safely instead of creating a group or crashing
     test.TestProcessWatcherMessage("test.permission.watcher.invalidmsg", watcherId);
-    SUCCEED();
+    EXPECT_EQ(watcherManager->GetWatcherGroup("test.permission.watcher.invalidmsg"), nullptr);
+    // the invalid message must not affect the already registered agent
+    EXPECT_NE(watcherManager->GetRemoteWatcher(watcherId), nullptr);
+    test.TestDelRemoteWatcher(watcherId);
+}
+
+// A process may load multiple copies of the watcher libraries, each registering
+// its own agent. The later agent registration must NOT clear the subscriptions
+// of the earlier agent for the same pid.
+HWTEST_F(WatcherProxyUnitTest, Init_TestMultiAgentSamePid_KeepSubscriptions_001, TestSize.Level0)
+{
+    WatcherProxyUnitTest test;
+    uint32_t firstWatcherId = 0;
+    uint32_t secondWatcherId = 0;
+    test.TestAddRemoteWatcher(getpid(), firstWatcherId);
+    EXPECT_NE(firstWatcherId, 0);
+    test.TestAddWatcher("test.permission.watcher.multiagent1", firstWatcherId);
+    // second agent from the same pid
+    test.TestAddRemoteWatcher(getpid(), secondWatcherId);
+    EXPECT_NE(secondWatcherId, 0);
+    EXPECT_NE(secondWatcherId, firstWatcherId);
+    // first agent must survive with its subscription intact
+    auto watcherManager = GetWatcherManager();
+    ASSERT_NE(watcherManager, nullptr);
+    auto firstAgent = watcherManager->GetRemoteWatcher(firstWatcherId);
+    ASSERT_NE(firstAgent, nullptr);
+    EXPECT_EQ(firstAgent->GetAgentId(), static_cast<uint32_t>(getpid()));
+    auto group = watcherManager->GetWatcherGroup("test.permission.watcher.multiagent1");
+    ASSERT_NE(group, nullptr);
+    EXPECT_NE(group->GetNode(firstWatcherId), nullptr);
+    test.TestDelRemoteWatcher(firstWatcherId);
+    test.TestDelRemoteWatcher(secondWatcherId);
+}
+
+// Agents beyond MAX_AGENTS_PER_PID for one pid are rejected, guarding against
+// abnormal processes flooding agents. The exact threshold is defined in
+// watcher_manager.cpp (MAX_AGENTS_PER_PID); register generously more than any
+// plausible limit and assert: accepts happen first, then a stable rejection tail.
+HWTEST_F(WatcherProxyUnitTest, Init_TestAgentFloodGuard_001, TestSize.Level1)
+{
+    WatcherManager *watcherManager = new (std::nothrow) WatcherManager(0, true);
+    ASSERT_NE(watcherManager, nullptr);
+    // OnStart initializes deathRecipient_, required by AddRemoteWatcher
+    watcherManager->OnStart();
+    ASSERT_NE(watcherManager->GetDeathRecipient(), nullptr);
+    sptr<Watcher> watcher = new TestWatcher();
+    uint32_t watcherId = 0;
+#ifdef STARTUP_INIT_TEST
+    const int totalAttempts = 80; // far above MAX_AGENTS_PER_PID (64 in test build)
+#else
+    const int totalAttempts = 32; // far above MAX_AGENTS_PER_PID
+#endif
+    int firstRejectIdx = -1;
+    int successCount = 0;
+    for (int i = 0; i < totalAttempts; i++) {
+        watcherId = 0;
+        int32_t ret = watcherManager->AddRemoteWatcher(getpid(), watcherId, watcher);
+        if (ret != 0) {
+            if (firstRejectIdx < 0) {
+                firstRejectIdx = i;
+            }
+            EXPECT_EQ(watcherId, 0); // rejected call must not touch watcherId
+        } else {
+            EXPECT_EQ(firstRejectIdx, -1); // no accept may follow a rejection
+            EXPECT_NE(watcherId, 0);
+            successCount++;
+        }
+    }
+    // flood guard must have kicked in within the attempts
+    EXPECT_GE(firstRejectIdx, 0);
+    EXPECT_GE(successCount, 1);
+    printf("Init_TestAgentFloodGuard_001: %d accepted, first rejected at %d\n",
+        successCount, firstRejectIdx);
+    delete watcherManager;
 }

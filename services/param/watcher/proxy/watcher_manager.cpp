@@ -39,6 +39,11 @@ const static int32_t ERR_FAIL = -1;
 const static int32_t PUBLIC_APP_BEGIN_UID = 10000;
 constexpr int32_t RECV_BUFFER_MAX = 20 * 1024;
 const static int32_t COMPARE_LENGTH = strlen("startup.service.ctl.");
+// A normal process holds only a few watcher agents (one per loaded library copy).
+// Agents are never replaced for the same pid, so guard against abnormal processes
+// registering unlimited agents; each agent registered by a dead process is freed
+// by its death recipient.
+constexpr uint32_t MAX_AGENTS_PER_PID = 16;
 WatcherManager::~WatcherManager()
 {
     Clear();
@@ -65,42 +70,34 @@ int32_t WatcherManager::AddRemoteWatcher(uint32_t id, uint32_t &watcherId, const
         // check watcher id
         int ret = GetRemoteWatcherId(remoteWatcherId);
         WATCHER_CHECK(ret == 0, return ERR_FAIL, "Failed to get watcher id for %u", id);
+        // One process may load multiple copies of the watcher libraries, each holding its
+        // own agent. Never replace an existing agent for the same pid: replacing silently
+        // clears all keyPrefix subscriptions owned by the old agent, and subscribers are
+        // never notified. Each agent lives and dies independently via death recipient.
         uint32_t callingPid = static_cast<uint32_t>(GetCallingPid());
-        auto it = pidWatcherMap_.find(callingPid);
-        if (it != pidWatcherMap_.end()) {
-            WATCHER_LOGI("PID %u already has remoteWatcher %u, replacing", callingPid, it->second);
-            RemoteWatcher *oldWatcher = GetRemoteWatcher(it->second);
-            if (oldWatcher != nullptr) {
-                CleanupOldWatcher(oldWatcher);
-            }
-        }
         // create remote watcher
-        RemoteWatcher *remoteWatcher = new RemoteWatcher(remoteWatcherId, watcher);
+        RemoteWatcher *remoteWatcher = new (std::nothrow) RemoteWatcher(remoteWatcherId, watcher);
         WATCHER_CHECK(remoteWatcher != nullptr, return ERR_FAIL, "Failed to create watcher for %u", id);
+        // guard against abnormal processes flooding agents
+        uint32_t agentCount = ++pidAgentCount_[callingPid];
+        if (agentCount > MAX_AGENTS_PER_PID) {
+            --pidAgentCount_[callingPid];
+            WATCHER_LOGE("pid %u exceeds max agents %u, reject new agent", callingPid, MAX_AGENTS_PER_PID);
+            delete remoteWatcher;
+            return ERR_FAIL;
+        }
         remoteWatcher->SetAgentId(callingPid);
-        AddRemoteWatcher(remoteWatcher);
-        pidWatcherMap_[callingPid] = remoteWatcherId;
+        int addRet = AddRemoteWatcher(remoteWatcher);
+        if (addRet != 0) {
+            --pidAgentCount_[callingPid];
+            WATCHER_LOGE("Failed to add watcher to list for pid %u", callingPid);
+            delete remoteWatcher;
+            return ERR_FAIL;
+        }
     }
     WATCHER_LOGI("Add remote watcher remoteWatcherId %u %u success", remoteWatcherId, id);
     watcherId = remoteWatcherId;
     return 0;
-}
-
-void WatcherManager::CleanupOldWatcher(RemoteWatcherPtr oldWatcher)
-{
-    oldWatcher->TraversalNodeSafe(
-        [this, oldWatcher](ParamWatcherListPtr list, WatcherNodePtr node, uint32_t index) {
-            auto group = GetWatcherGroup(node->GetNodeId());
-            if (group == nullptr) {
-                return;
-            }
-            DelParamWatcher(group, oldWatcher);
-            if (group->Empty()) {
-                SendMessage(group, MSG_DEL_WATCHER);
-                DelWatcherGroup(group);
-            }
-        });
-    DelRemoteWatcher(oldWatcher);
 }
 
 int32_t WatcherManager::DelRemoteWatcher(uint32_t remoteWatcherId)
@@ -114,7 +111,7 @@ int32_t WatcherManager::DelRemoteWatcher(uint32_t remoteWatcherId)
             "Can not find watcher %u calling %u", remoteWatcher->GetAgentId(), static_cast<uint32_t>(GetCallingPid()));
         WATCHER_LOGI("Del remote watcher remoteWatcherId %u", remoteWatcherId);
         watcher = remoteWatcher->GetWatcher();
-        pidWatcherMap_.erase(remoteWatcher->GetAgentId());
+        DecAgentCount(remoteWatcher);
         DelRemoteWatcher(remoteWatcher);
     }
     sptr<IRemoteObject> object = watcher->AsObject();
@@ -230,6 +227,8 @@ int32_t WatcherManager::DelWatcher(const std::string &keyPrefix, uint32_t remote
     WATCHER_DUMPI("Delete watcher prefix %s remoteWatcherId %u", keyPrefix.c_str(), remoteWatcherId);
     {
         // remove watcher from agent and group
+        WATCHER_LOGW("Clear subscription by explicit del: keyPrefix %s remoteWatcherId %u pid %u",
+            keyPrefix.c_str(), remoteWatcherId, remoteWatcher->GetAgentId());
         DelParamWatcher(group, remoteWatcher);
         if (group->Empty()) { // no watcher, so delete it
             SendMessage(group, MSG_DEL_WATCHER);
@@ -576,13 +575,15 @@ void WatcherManager::OnRemoteDied(RemoteWatcherPtr remoteWatcher)
                 return;
             }
             // delete node from group and remote
+            WATCHER_LOGW("Clear subscription by agent death: groupId %u remoteWatcherId %u pid %u",
+                group->GetGroupId(), remoteWatcher->GetRemoteWatcherId(), remoteWatcher->GetAgentId());
             DelParamWatcher(group, remoteWatcher);
             if (group->Empty()) { // no watcher, so delete it
                 SendMessage(group, MSG_DEL_WATCHER);
                 DelWatcherGroup(group);
             }
         });
-    pidWatcherMap_.erase(remoteWatcher->GetAgentId());
+    DecAgentCount(remoteWatcher);
     DelRemoteWatcher(remoteWatcher);
 }
 
@@ -716,7 +717,7 @@ void WatcherManager::Clear(void)
     remoteWatchers_ = nullptr;
     delete watcherGroups_;
     watcherGroups_ = nullptr;
-    pidWatcherMap_.clear();
+    pidAgentCount_.clear();
 }
 
 int WatcherManager::AddRemoteWatcher(RemoteWatcherPtr remoteWatcher)
@@ -743,6 +744,21 @@ void WatcherManager::DelRemoteWatcher(RemoteWatcherPtr remoteWatcher)
     WATCHER_CHECK(remoteWatchers_ != nullptr, return, "Invalid remote watcher");
     remoteWatchers_->RemoveNode(ConvertTo<WatcherNode>(remoteWatcher));
     delete remoteWatcher;
+}
+
+// caller must hold watcherMutex_
+void WatcherManager::DecAgentCount(RemoteWatcherPtr remoteWatcher)
+{
+    uint32_t agentId = remoteWatcher->GetAgentId();
+    auto it = pidAgentCount_.find(agentId);
+    if (it == pidAgentCount_.end() || it->second == 0) {
+        WATCHER_LOGE("Invalid agent count for pid %u", agentId);
+        return;
+    }
+    it->second--;
+    if (it->second == 0) {
+        pidAgentCount_.erase(it);
+    }
 }
 
 int WatcherManager::AddParamWatcher(WatcherGroupPtr group, RemoteWatcherPtr remoteWatcher)
