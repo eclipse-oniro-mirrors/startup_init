@@ -24,6 +24,7 @@ group("testgroup") {
         "unittest:init_dmverify_unittest",
         "unittest:init_fshvb_unittest",
         "unittest:init_unittest",
+        "unittest:loopevent_product_unittest",
         "unittest:init_remount_unittest",
         "unittest:init_remount_innerkits_unittest",
         "unittest/begetctl:init_begetctl_unittest",
