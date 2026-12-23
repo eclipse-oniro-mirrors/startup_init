@@ -57,8 +57,8 @@ static void ReportStartupTimeEvent(const StartupTimeEvent *startupTime)
         },
         {
             .name = KEY_FIRST,
-            .t = HISYSEVENT_INT32,
-            .v = { .i32 = startupTime->firstStart },
+            .t = HISYSEVENT_STRING,
+            .v = { .s = startupTime->firstStart },
             .arraySize = 0,
         }
     };

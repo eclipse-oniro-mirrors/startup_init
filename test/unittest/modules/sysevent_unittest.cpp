@@ -121,7 +121,7 @@ HWTEST_F(SysEventUnitTest, SysEventTest_004, TestSize.Level1)
     startupTime.totalTime += curr.tv_nsec / USTONSEC;
     startupTime.detailTime = const_cast<char *>("buffer");
     startupTime.reason = const_cast<char *>("");
-    startupTime.firstStart = 1;
+    startupTime.firstStart = const_cast<char *>("1");
     EXPECT_EQ(TestReportSysEvent(&startupTime.event), 0);
 }
 
@@ -137,7 +137,7 @@ HWTEST_F(SysEventUnitTest, SysEventTest_005, TestSize.Level1)
     startupTime.totalTime += curr.tv_nsec / USTONSEC;
     startupTime.detailTime = const_cast<char *>("buffer");
     startupTime.reason = const_cast<char *>("");
-    startupTime.firstStart = 1;
+    startupTime.firstStart = const_cast<char *>("1");
     EXPECT_EQ(TestReportSysEvent(&startupTime.event), 0);
 }
 

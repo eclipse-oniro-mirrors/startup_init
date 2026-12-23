@@ -40,7 +40,7 @@ typedef struct {
     int64_t totalTime;
     char *detailTime;
     char *reason;
-    int firstStart;
+    char *firstStart;
     char *page;
 } StartupTimeEvent;
 
