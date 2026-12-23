@@ -617,7 +617,7 @@ HWTEST_F(WatcherProxyUnitTest, Init_TestAgentFloodGuard_001, TestSize.Level1)
     WatcherManager *watcherManager = new (std::nothrow) WatcherManager(0, true);
     ASSERT_NE(watcherManager, nullptr);
     // OnStart initializes deathRecipient_, required by AddRemoteWatcher
-    watcherManager->OnStart();
+    watcherManager->deathRecipient_ = new WatcherManager::DeathRecipient(watcherManager);
     ASSERT_NE(watcherManager->GetDeathRecipient(), nullptr);
     sptr<Watcher> watcher = new TestWatcher();
     uint32_t watcherId = 0;
@@ -647,5 +647,6 @@ HWTEST_F(WatcherProxyUnitTest, Init_TestAgentFloodGuard_001, TestSize.Level1)
     EXPECT_GE(successCount, 1);
     printf("Init_TestAgentFloodGuard_001: %d accepted, first rejected at %d\n",
         successCount, firstRejectIdx);
+    watcherManager->Clear();
     delete watcherManager;
 }
