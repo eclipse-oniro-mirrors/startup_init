@@ -50,6 +50,7 @@ ohos_unittest("fs_dm_unittest") {
   cflags = [
     "-DRetriggerDmUeventByPath=RetriggerDmUeventByPathStub",
     "-DUeventdSocketInit=UeventdSocketInitStub",
+    "-fno-builtin-calloc",
   ]
   deps = [
     "//base/startup/init/interfaces/innerkits:libbegetutil",
