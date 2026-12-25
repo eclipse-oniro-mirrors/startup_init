@@ -32,6 +32,7 @@
 #include "watcher_manager_kits.h"
 #include "watcher_manager_proxy.h"
 #include "service_watcher.h"
+#include "sysparam_errno.h"
 
 using namespace testing::ext;
 using namespace std;
@@ -48,6 +49,19 @@ static void TestParameterChange(const char *key, const char *value, void *contex
 static void TestWatcherCallBack(const char *key, const ServiceInfo *status)
 {
     printf("TestWatcherCallBack key:%s %d", key, status->status);
+}
+
+static int g_serviceCallbackCount = 0;
+static std::string g_serviceCallbackName;
+static ServiceInfo g_serviceCallbackInfo = {};
+static bool g_serviceWatcherRegistered = false;
+static const char *TEST_SERVICE_NAME = "coverage_service";
+
+static void TestServiceStatusChange(const char *key, const ServiceInfo *info)
+{
+    g_serviceCallbackCount++;
+    g_serviceCallbackName = key;
+    g_serviceCallbackInfo = *info;
 }
 
 using WatcherManagerPtr = WatcherManager *;
@@ -174,8 +188,19 @@ public:
             GetParamSecurityLabel()->cred.gid = 1000;  // 1000 test gid
         }
         SetTestPermissionResult(0);
+        g_serviceCallbackCount = 0;
+        g_serviceCallbackName.clear();
+        g_serviceCallbackInfo = {};
     }
-    void TearDown() {}
+    void TearDown()
+    {
+        SetTestPermissionResult(0);
+        if (g_serviceWatcherRegistered) {
+            std::string prefix = std::string(STARTUP_SERVICE_CTL) + "." + TEST_SERVICE_NAME;
+            RemoveParameterWatcher(prefix.c_str(), nullptr, nullptr);
+            g_serviceWatcherRegistered = false;
+        }
+    }
     void TestBody() {}
 
     int TestAddWatcher0(size_t index)
@@ -554,4 +579,89 @@ HWTEST_F(WatcherAgentUnitTest, Init_TestGetRemoteWatcherLockedRepeat_001, TestSi
     EXPECT_GT(idRecover, 0u);
     EXPECT_EQ(stub->addRemoteWatcherCount_, 3u); // 3 means 1 success + 1 fail + 1 recover
     RestoreService();
+}
+
+HWTEST_F(WatcherAgentUnitTest, Init_TestWatcherServiceInvalid_001, TestSize.Level0)
+{
+    EXPECT_EQ(ServiceWatchForStatus(nullptr, TestServiceStatusChange), EC_INVALID);
+    EXPECT_EQ(ServiceWatchForStatus(TEST_SERVICE_NAME, nullptr), EC_INVALID);
+    std::string longName(PARAM_NAME_LEN_MAX, 'a');
+    EXPECT_EQ(ServiceWatchForStatus(longName.c_str(), TestServiceStatusChange), EC_SYSTEM_ERR);
+    EXPECT_EQ(ServiceWatchForStatus("invalid^service", TestServiceStatusChange), EC_SYSTEM_ERR);
+    EXPECT_EQ(g_serviceCallbackCount, 0);
+}
+
+HWTEST_F(WatcherAgentUnitTest, Init_TestWatcherServicePermission_001, TestSize.Level0)
+{
+    SetTestPermissionResult(DAC_RESULT_FORBIDED);
+    EXPECT_EQ(ServiceWatchForStatus(TEST_SERVICE_NAME, TestServiceStatusChange), SYSPARAM_PERMISSION_DENIED);
+    EXPECT_EQ(g_serviceCallbackCount, 0);
+}
+
+HWTEST_F(WatcherAgentUnitTest, Init_TestWatcherServiceCallback_001, TestSize.Level0)
+{
+    ASSERT_EQ(ServiceWatchForStatus(TEST_SERVICE_NAME, TestServiceStatusChange), 0);
+    g_serviceWatcherRegistered = true;
+    std::string prefix = std::string(STARTUP_SERVICE_CTL) + "." + TEST_SERVICE_NAME;
+    std::string pidName = prefix + ".pid";
+    const pid_t testPid = 1234;
+    ASSERT_EQ(SystemWriteParam(pidName.c_str(), std::to_string(testPid).c_str()), 0);
+    WatcherManagerKits &instance = WatcherManagerKits::GetInstance();
+    ASSERT_NE(instance.remoteWatcher_, nullptr);
+    EXPECT_EQ(instance.remoteWatcher_->OnParameterChange(prefix, prefix, std::to_string(SERVICE_STARTED)), 0);
+    EXPECT_EQ(g_serviceCallbackCount, 1);
+    EXPECT_EQ(g_serviceCallbackName, TEST_SERVICE_NAME);
+    EXPECT_EQ(g_serviceCallbackInfo.status, SERVICE_STARTED);
+    EXPECT_EQ(g_serviceCallbackInfo.pid, testPid);
+
+    std::string missingPidName = prefix + ".child";
+    EXPECT_EQ(instance.remoteWatcher_->OnParameterChange(prefix, missingPidName, std::to_string(SERVICE_STOPPED)), 0);
+    EXPECT_EQ(g_serviceCallbackCount, 2); // 2 valid notifications
+    EXPECT_EQ(g_serviceCallbackName, std::string(TEST_SERVICE_NAME) + ".child");
+    EXPECT_EQ(g_serviceCallbackInfo.status, SERVICE_STOPPED);
+    EXPECT_EQ(g_serviceCallbackInfo.pid, INVALID_PID);
+}
+
+HWTEST_F(WatcherAgentUnitTest, Init_TestWatcherServiceInvalidNotification_001, TestSize.Level0)
+{
+    ASSERT_EQ(ServiceWatchForStatus(TEST_SERVICE_NAME, TestServiceStatusChange), 0);
+    g_serviceWatcherRegistered = true;
+    std::string prefix = std::string(STARTUP_SERVICE_CTL) + "." + TEST_SERVICE_NAME;
+    WatcherManagerKits &instance = WatcherManagerKits::GetInstance();
+    ASSERT_NE(instance.remoteWatcher_, nullptr);
+    EXPECT_EQ(instance.remoteWatcher_->OnParameterChange(prefix, prefix, "invalid"), 0);
+    EXPECT_EQ(g_serviceCallbackCount, 0);
+    std::string longKey(PARAM_NAME_LEN_MAX, 'a');
+    EXPECT_EQ(instance.remoteWatcher_->OnParameterChange(prefix, longKey, "1"), 0);
+    EXPECT_EQ(g_serviceCallbackCount, 0);
+    EXPECT_EQ(instance.remoteWatcher_->OnParameterChange(prefix, "short", "1"), 0);
+    EXPECT_EQ(g_serviceCallbackCount, 0);
+}
+
+HWTEST_F(WatcherAgentUnitTest, Init_TestWatchParameterResult_001, TestSize.Level0)
+{
+    EXPECT_EQ(WatchParameter(nullptr, TestParameterChange, nullptr), EC_INVALID);
+#ifdef NO_PARAM_WATCHER
+    const char *prefix = "test.permission.watcher.disabled.coverage";
+    EXPECT_EQ(WatchParameter(prefix, TestParameterChange, nullptr), EC_INVALID);
+#else
+    EXPECT_EQ(WatchParameter("invalid^prefix", TestParameterChange, nullptr), PARAM_CODE_INVALID_NAME);
+    const char *prefix = "test.permission.watcher.service.coverage";
+    EXPECT_EQ(WatchParameter(prefix, TestParameterChange, nullptr), 0);
+    EXPECT_EQ(WatchParameter(prefix, nullptr, nullptr), 0);
+#endif
+}
+
+HWTEST_F(WatcherAgentUnitTest, Init_TestWatchParameterInImageResult_001, TestSize.Level0)
+{
+    EXPECT_EQ(WatchParameterInImage(nullptr, TestParameterChange, nullptr), EC_INVALID);
+#ifdef NO_PARAM_WATCHER
+    const char *prefix = "test.permission.watcher.disabled.coverage";
+    EXPECT_EQ(WatchParameterInImage(prefix, TestParameterChange, nullptr), EC_INVALID);
+#else
+    EXPECT_EQ(WatchParameterInImage("invalid^prefix", TestParameterChange, nullptr), PARAM_CODE_INVALID_NAME);
+    const char *prefix = "test.permission.watcher.image.coverage";
+    EXPECT_EQ(WatchParameterInImage(prefix, TestParameterChange, nullptr), 0);
+    EXPECT_EQ(WatchParameterInImage(prefix, nullptr, nullptr), 0);
+#endif
 }
