@@ -655,6 +655,7 @@ CachedHandle CachedParameterCreate(const char *name, const char *defValue)
     CachedParameter *param = (CachedParameter *)malloc(
         sizeof(CachedParameter) + PARAM_ALIGN(nameLen) + 1 + valueBufferSize);
     PARAM_CHECK(param != NULL, return NULL, "Failed to create CachedParameter for %s", name);
+    param->data[PARAM_ALIGN(nameLen) + valueBufferSize] = '\0';
     ret = PARAM_STRCPY(param->data, nameLen + 1, name);
     PARAM_CHECK(ret == 0, free(param);
         return NULL, "Failed to copy name %s", name);
