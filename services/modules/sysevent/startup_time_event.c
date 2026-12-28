@@ -136,10 +136,10 @@ PLUGIN_STATIC void ReportBootEventComplete(ListNode *events)
     ret = SystemReadParam("ohos.boot.bootreason", reason, &size);
     if (ret == 0) {
         startupTime.reason = reason;
-        startupTime.firstStart = 1;
+        startupTime.firstStart = "1";
     } else {
         startupTime.reason = "";
-        startupTime.firstStart = 0;
+        startupTime.firstStart = "0";
     }
     PLUGIN_LOGI("SysEventInit %u.%u detailTime len %u '%s'",
         (uint32_t)curr.tv_sec, (uint32_t)(curr.tv_nsec / USTONSEC), args.currLen, startupTime.detailTime);

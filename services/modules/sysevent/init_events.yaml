@@ -18,7 +18,7 @@ STARTUP_TIME:
   TOTAL_TIME: {type: INT64, desc: Total Time Required}
   DETAILED_TIME: {type: STRING, desc: Time required by each phase}
   REASON : {type: STRING, desc: Startup Reason}
-  ISFRIST: {type: STRING, desc: use time}
+  ISFIRST: {type: STRING, desc: use time}
 
 STARTUP_INIT_REPORT:
   __BASE: {type: STATISTIC, level: CRITICAL, desc: Startup Init Report}
