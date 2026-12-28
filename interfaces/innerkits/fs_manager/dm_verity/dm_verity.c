@@ -38,7 +38,7 @@ extern "C" {
         }                                               \
     } while (0)
 
-static bool HvbDmVerityIsEnable(void)
+bool HvbDmVerityIsEnable(void)
 {
     int rc;
     char forceEnable[HVB_FORCE_ENABLE_STR_MAX_LEN] = {0};

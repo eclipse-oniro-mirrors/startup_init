@@ -21,7 +21,7 @@
 #include <stdint.h>
 #include <hvb_cert.h>
 
-#define QUICKFIX_COMPARE_SNAPSHOT_NAME 1
+#include "fs_manager.h"
 
 #ifdef __cplusplus
 #if __cplusplus
@@ -29,8 +29,10 @@ extern "C" {
 #endif
 #endif
 
-int QuickfixFsHvbGetImageCert(struct hvb_cert *cert, char *devName);
-int QuickfixIsImagePatch(const char *partName, int mode);
+int QuickfixFsHvbGetImageCert(struct hvb_cert *cert, char *devName, struct hvb_cert *srcCert);
+int QuickfixFsHvbFindPartition(HvbDeviceParam *devPara);
+void QuickfixFreeVerifyData(void);
+bool QuickfixIsSyncPatch(const char *partName);
 
 #ifdef __cplusplus
 #if __cplusplus

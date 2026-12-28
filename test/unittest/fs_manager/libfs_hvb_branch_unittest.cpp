@@ -38,9 +38,9 @@ namespace {
 constexpr const char *TEST_ROOT = STARTUP_INIT_UT_PATH "/libfs_hvb/";
 constexpr uint64_t TEST_IMAGE_SIZE = 8192;
 constexpr uint64_t TEST_FEC_ROOTS = 2;
-constexpr std::array<const char *, 11> MOCK_ENV = {"VERIFY_VALUE", "HASH_VALUE", "FSDM_VALUE", "CERT_VALUE",
+constexpr std::array<const char *, 12> MOCK_ENV = {"VERIFY_VALUE", "HASH_VALUE", "FSDM_VALUE", "CERT_VALUE",
     "BOOTSLOTS_VALUE", "CURRENTSLOT_VALUE", "HVB_SNAPSHOT_FORWARD", "HVB_SNAPSHOT_REVERSE", "HVB_QUICKFIX",
-    "HVB_QUICKFIX_CERT", "FSDM_NULL_PATH"};
+    "HVB_QUICKFIX_CERT", "HVB_QUICKFIX_GET_CERT_BY_DEVICE_NAME", "FSDM_NULL_PATH"};
 
 struct OwnedTarget {
     DmVerityTarget value = {};
@@ -481,9 +481,12 @@ HWTEST_F(FsHvbBranchTest, ExtAllocationCopyAndFormattingFailures, TestSize.Level
 HWTEST_F(FsHvbBranchTest, QuickfixFallbackAndPatchedHashtree, TestSize.Level0)
 {
     struct hvb_cert cert = {};
+    struct hvb_cert srcCert = {};
     char name[] = "patch";
-    EXPECT_EQ(QuickfixIsImagePatch(name, QUICKFIX_COMPARE_SNAPSHOT_NAME), -1);
-    EXPECT_EQ(QuickfixFsHvbGetImageCert(&cert, name), -1);
+    HvbDeviceParam devPara = {};
+    strcpy(devPara.partName, "patch");
+    EXPECT_EQ(QuickfixFsHvbFindPartition(&devPara), -1);
+    EXPECT_EQ(QuickfixFsHvbGetImageCert(&cert, name, &srcCert), -1);
     ASSERT_EQ(Prepare(), 0);
     setenv("HVB_QUICKFIX", "patch", 1);
     {
@@ -491,6 +494,7 @@ HWTEST_F(FsHvbBranchTest, QuickfixFallbackAndPatchedHashtree, TestSize.Level0)
         EXPECT_EQ(FsHvbSetupHashtree(&item.value), -1);
     }
     setenv("HVB_QUICKFIX_CERT", "Succeed", 1);
+    setenv("HVB_QUICKFIX_GET_CERT_BY_DEVICE_NAME", "Succeed", 1);
     {
         OwnedItem item("patch");
         EXPECT_EQ(FsHvbSetupHashtree(&item.value), 0);

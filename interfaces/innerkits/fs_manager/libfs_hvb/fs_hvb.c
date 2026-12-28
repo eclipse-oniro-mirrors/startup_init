@@ -348,6 +348,92 @@ static int FsHvbFindVabPartition(const char *devName, HvbDeviceParam *devPara)
     return rc;
 }
 
+static int FsHvbFindQuickfixPartition(const char *devName, HvbDeviceParam *devPara)
+{
+    int rc;
+    if (devPara == NULL) {
+        BEGET_LOGE("error, get devPara");
+        return -1;
+    }
+    if (strlen(devName) >= sizeof(devPara->partName)) {
+        BEGET_LOGE("error, devName oversize");
+        return -1; 
+    }
+    if (memcpy_s(devPara->partName, sizeof(devPara->partName), devName, strlen(devName)) != 0) {
+        BEGET_LOGE("error, fail to copy quickfix shapshot name");
+        return -1;
+    }
+    (void)memset_s(devPara->value, sizeof(devPara->value), 0, sizeof(devPara->value));
+    devPara->reverse = 1;
+    devPara->len = (int)sizeof(devPara->value);
+
+    rc = QuickfixFsHvbFindPartition(devPara);
+    BEGET_LOGW("try find partition from quickfix snapshot path %s, ret = %d", devName, rc);
+    if (rc == 0) {
+        BEGET_LOGW("quickfix found partition %s, len=%d", devPara->value, devPara->len);
+    }
+
+    return rc;
+}
+
+int FsHvbGetCertByDeviceName(struct hvb_cert *cert, const char *devName)
+{
+    if (cert == NULL || devName == NULL || g_vd == NULL) {
+        BEGET_LOGE("error, invalid devname, cert or vd");
+        return -1;
+    }
+    enum hvb_errno hr;
+    size_t devNameLen = strlen(devName);
+    struct hvb_cert_data *p = g_vd->certs;
+    struct hvb_cert_data *end = p + g_vd->num_loaded_certs;
+
+    // for virtual ab boot, find partition name with snapshot name
+    HvbDeviceParam devPara = {};
+    if (FsHvbFindVabPartition(devName, &devPara) == 0) {
+        devName = devPara.value;
+        devNameLen = strlen(devName);
+    } else if (FsHvbFindQuickfixPartition(devName, &devPara) == 0) {
+        devName = devPara.value;
+        devNameLen = strlen(devName);
+    }
+
+    int bootSlots = GetBootSlots();
+    if (bootSlots > 1) {
+        if (devNameLen <= FS_HVB_AB_SUFFIX_LEN) {
+            BEGET_LOGE("error, devname (%s) is invlaid, devnamelen = %u", devName, devNameLen);
+            return -1;
+        }
+        if (memcmp(devName + devNameLen - FS_HVB_AB_SUFFIX_LEN, "_a", FS_HVB_AB_SUFFIX_LEN) == 0 ||
+            memcmp(devName + devNameLen - FS_HVB_AB_SUFFIX_LEN, "_b", FS_HVB_AB_SUFFIX_LEN) == 0) {
+            BEGET_LOGI("remove ab suffix in %s to match in hvb certs", devName);
+            devNameLen -= FS_HVB_AB_SUFFIX_LEN;
+        }
+    }
+
+    for (; p < end; p++) {
+        if (devNameLen != strlen(p->partition_name)) {
+            continue;
+        }
+
+        if (memcmp(p->partition_name, devName, devNameLen) == 0) {
+            break;
+        }
+    }
+
+    if (p == end) {
+        BEGET_LOGE("error, can't found %s partition", devName);
+        return -1;
+    }
+
+    hr = hvb_cert_parser(cert, &p->data);
+    if (hr != HVB_OK) {
+        BEGET_LOGE("error 0x%x, parser hvb cert", hr);
+        return -1;
+    }
+
+    return 0;
+}
+
 static int FsHvbGetCert(struct hvb_cert *cert, const char *devName, struct hvb_verified_data *vd)
 {
     enum hvb_errno hr;
@@ -561,7 +647,7 @@ static const char *FsHvbGetFsPrefix(const char *devName)
     HvbDeviceParam devPara = {};
     if (FsHvbFindVabPartition(devName, &devPara) == 0) {
         return FS_HVB_SNAPSHOT_PREFIX;
-    } else if (QuickfixIsImagePatch(devName, QUICKFIX_COMPARE_SNAPSHOT_NAME) == 0) {
+    } else if (FsHvbFindQuickfixPartition(devName, &devPara) == 0) {
         return FS_HVB_SNAPSHOT_PREFIX;
     }
     return FS_HVB_PARTITION_PREFIX;
@@ -653,16 +739,35 @@ int FsHvbConstructVerityTarget(DmVerityTarget *target, const char *devName, stru
     return 0;
 }
 
+static int FsHvbCreateVerityTargetPatch(DmVerityTarget *target, char *devName)
+{
+    struct hvb_cert srcCert = {0};
+    if (FsHvbGetCertByDeviceName(&srcCert, devName) != 0) {
+        BEGET_LOGE("get src cert failed");
+        return -1;
+    }
+    struct hvb_cert cert = {0};
+    int rc = QuickfixFsHvbGetImageCert(&cert, devName, &srcCert);
+    if (rc != 0) {
+        BEGET_LOGE("get cert in patch scene failed");
+        return rc;
+    }
+    rc = FsHvbConstructVerityTarget(target, devName, &cert);
+    if (rc != 0) {
+        QuickfixFreeVerifyData();
+        BEGET_LOGE("error 0x%x, can't construct verity target", rc);
+        return rc;
+    }
+    QuickfixFreeVerifyData();
+    return rc;
+}
+
 static int FsHvbCreateVerityTarget(DmVerityTarget *target, char *devName, struct hvb_verified_data *vd)
 {
     int rc;
     struct hvb_cert cert = {0};
 
-    if (QuickfixIsImagePatch(devName, QUICKFIX_COMPARE_SNAPSHOT_NAME) == 0) {
-        rc = QuickfixFsHvbGetImageCert(&cert, devName);
-    } else {
-        rc = FsHvbGetCert(&cert, devName, vd);
-    }
+    rc = FsHvbGetCert(&cert, devName, vd);
     if (rc != 0) {
         return rc;
     }
@@ -723,7 +828,13 @@ int FsHvbSetupHashtree(FstabItem *fsItem)
         return -1;
     }
 
-    rc = FsHvbCreateVerityTarget(&target, devName, g_vd);
+    HvbDeviceParam devPara = {};
+    if (FsHvbFindQuickfixPartition(devName, &devPara) == 0 || QuickfixIsSyncPatch(devName)) {
+        rc = FsHvbCreateVerityTargetPatch(&target, devName);
+    } else {
+        rc = FsHvbCreateVerityTarget(&target, devName, g_vd);
+    }
+
     if (rc != 0) {
         BEGET_LOGE("error 0x%x, create verity-table", rc);
         goto exit;

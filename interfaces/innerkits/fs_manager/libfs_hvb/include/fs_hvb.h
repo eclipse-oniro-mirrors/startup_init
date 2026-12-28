@@ -67,6 +67,7 @@ typedef struct {
 
 int FsHvbInit(InitHvbType hvbType);
 int FsHvbSetupHashtree(FstabItem *fsItem);
+int FsHvbGetCertByDeviceName(struct hvb_cert *cert, const char *devName);
 int FsHvbFinal(InitHvbType hvbType);
 struct hvb_ops *FsHvbGetOps(void);
 int FsHvbGetValueFromCmdLine(char *val, size_t size, const char *key);
