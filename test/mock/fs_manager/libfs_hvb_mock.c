@@ -206,7 +206,7 @@ int __wrap_HookMgrExecute(HOOK_MGR *mgr, int stage, void *cookie, const HOOK_EXE
 }
 
 int __real_QuickfixFsHvbFindPartition(HvbDeviceParam *devPara);
-int __wrap_QuickfixFsHvbFindPartition(HvbDeviceParam *devPara);
+int __wrap_QuickfixFsHvbFindPartition(HvbDeviceParam *devPara)
 {
     const char *patch = getenv("HVB_QUICKFIX");
     if (patch != NULL && devPara != NULL && strcmp(devPara->partName, patch) == 0) {
@@ -216,7 +216,7 @@ int __wrap_QuickfixFsHvbFindPartition(HvbDeviceParam *devPara);
 }
 
 int __real_QuickfixFsHvbGetImageCert(struct hvb_cert *cert, char *name, struct hvb_cert *srcCert);
-int __wrap_QuickfixFsHvbGetImageCert(struct hvb_cert *cert, char *name, struct hvb_cert *srcCert);
+int __wrap_QuickfixFsHvbGetImageCert(struct hvb_cert *cert, char *name, struct hvb_cert *srcCert)
 {
     const char *value = getenv("HVB_QUICKFIX_CERT");
     if (value == NULL) {
@@ -226,7 +226,7 @@ int __wrap_QuickfixFsHvbGetImageCert(struct hvb_cert *cert, char *name, struct h
 }
 
 int __real_FsHvbGetCertByDeviceName(struct hvb_cert *cert, const char *devName);
-int __wrap_FsHvbGetCertByDeviceName(struct hvb_cert *cert, const char *devName);
+int __wrap_FsHvbGetCertByDeviceName(struct hvb_cert *cert, const char *devName)
 {
     const char *value = getenv("HVB_QUICKFIX_GET_CERT_BY_DEVICE_NAME");
     if (value == NULL) {
