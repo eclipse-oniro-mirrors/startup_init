@@ -261,6 +261,7 @@ static int HandleParamWaitAdd(const ParamTaskPtr worker, const ParamMessage *msg
     ParamMsgContent *valueContent = GetNextContent(msg, &offset);
     PARAM_CHECK(valueContent != NULL && valueContent->contentSize >= 1, return -1, "Invalid msg");
     PARAM_CHECK(valueContent->contentSize <= PARAM_CONST_VALUE_LEN_MAX, return -1, "Invalid msg");
+    PARAM_CHECK(valueContent->content[valueContent->contentSize - 1] == '\0', return -1, "Invalid value content");
     ParamMsgContent *timeoutContent = GetNextContent(msg, &offset);
     if (timeoutContent != NULL && timeoutContent->contentSize >= sizeof(uint32_t)) {
         timeout = *((uint32_t *)(timeoutContent->content));
