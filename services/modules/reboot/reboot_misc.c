@@ -64,7 +64,7 @@ static int RBMiscReadUpdaterMessage(const char *path, struct RBMiscUpdateMessage
     if (fp != NULL) {
         size_t readLen = fread(boot, 1, sizeof(struct RBMiscUpdateMessage), fp);
         (void)fclose(fp);
-        if (readLen != sizeof(sizeof(struct RBMiscUpdateMessage)) {
+        if (readLen != sizeof(struct RBMiscUpdateMessage)) {
             BEGET_LOGE("Failed read misc for reboot");
             return -1;
         }
