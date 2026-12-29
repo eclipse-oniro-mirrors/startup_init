@@ -484,7 +484,8 @@ HWTEST_F(FsHvbBranchTest, QuickfixFallbackAndPatchedHashtree, TestSize.Level0)
     struct hvb_cert srcCert = {};
     char name[] = "patch";
     HvbDeviceParam devPara = {};
-    strcpy(devPara.partName, "patch");
+    int ret = strcpy(devPara.partName, HVB_DEV_NAME_SIZE,"patch");
+    EXPECT_EQ(ret, EOK);
     EXPECT_EQ(QuickfixFsHvbFindPartition(&devPara), -1);
     EXPECT_EQ(QuickfixFsHvbGetImageCert(&cert, name, &srcCert), -1);
     ASSERT_EQ(Prepare(), 0);
