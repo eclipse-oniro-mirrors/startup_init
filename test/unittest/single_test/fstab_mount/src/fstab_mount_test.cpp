@@ -67,8 +67,6 @@ Fstab *WrapReadFstabFromFile(const char *file, bool procMounts)
 }
 }
 
-
-
 namespace OHOS {
 class FstabMountTest : public testing::Test {
 public:
@@ -1126,8 +1124,8 @@ static void SetupFsckMocks()
     UpdatePipe2Func([](int fds[2], int f) -> int {
         g_pipe2Calls++;
         if (g_pipe2Return == 0) {
-            fds[0] = 200; // Fake read fd returned by the pipe2 mock.
-            fds[1] = 201; // Fake write fd returned by the pipe2 mock.
+            fds[0] = 200; // 200 is fake pipe read fd.
+            fds[1] = 201; // 201 is fake pipe write fd.
         }
         return g_pipe2Return;
     });
@@ -1374,7 +1372,7 @@ HWTEST_F(FsckRepairTest, StopAnim_AnimationTimeout_SigTerm, TestSize.Level0)
 
 HWTEST_F(FsckRepairTest, Run_InvalidArgs_ReturnFail, TestSize.Level0)
 {
-    char *argv[] = { (char *)"/system/bin/fsck.f2fs", NULL };
+    char *argv[] = { const_cast<char *>("/system/bin/fsck.f2fs"), nullptr };
     EXPECT_EQ(RunFsckWithAnimation(0, argv), -1);
 }
 
@@ -1386,7 +1384,7 @@ HWTEST_F(FsckRepairTest, Run_NullArgv_ReturnFail, TestSize.Level0)
 HWTEST_F(FsckRepairTest, Run_Pipe2Fail_FallbackExecCommand, TestSize.Level0)
 {
     g_pipe2Return = -1;
-    char *argv[] = { (char *)"/system/bin/fsck.f2fs", NULL };
+    char *argv[] = { const_cast<char *>("/system/bin/fsck.f2fs"), nullptr };
     RunFsckWithAnimation(1, argv);
     EXPECT_GE(g_pipe2Calls, 1);
     EXPECT_GE(g_forkCalls, 1);
@@ -1395,7 +1393,7 @@ HWTEST_F(FsckRepairTest, Run_Pipe2Fail_FallbackExecCommand, TestSize.Level0)
 HWTEST_F(FsckRepairTest, Run_ForkFail_ReturnFail, TestSize.Level0)
 {
     g_forkReturn = -1;
-    char *argv[] = { (char *)"/system/bin/fsck.f2fs", NULL };
+    char *argv[] = { const_cast<char *>("/system/bin/fsck.f2fs"), nullptr };
     EXPECT_EQ(RunFsckWithAnimation(1, argv), -1);
     EXPECT_GE(g_closeCalls, 2);
 }
@@ -1403,21 +1401,21 @@ HWTEST_F(FsckRepairTest, Run_ForkFail_ReturnFail, TestSize.Level0)
 HWTEST_F(FsckRepairTest, Run_NormalExit_ReturnZero, TestSize.Level0)
 {
     g_forkReturn = 12345; g_waitpidReturn = 12345; g_waitpidStatus = 0;
-    char *argv[] = { (char *)"/system/bin/fsck.f2fs", NULL };
+    char *argv[] = { const_cast<char *>("/system/bin/fsck.f2fs"), nullptr };
     EXPECT_EQ(RunFsckWithAnimation(1, argv), 0);
 }
 
 HWTEST_F(FsckRepairTest, Run_AbnormalExit_ReturnFail, TestSize.Level0)
 {
     g_forkReturn = 12345; g_waitpidReturn = 12345; g_waitpidStatus = 0x7f;
-    char *argv[] = { (char *)"/system/bin/fsck.f2fs", NULL };
+    char *argv[] = { const_cast<char *>("/system/bin/fsck.f2fs"), nullptr };
     EXPECT_EQ(RunFsckWithAnimation(1, argv), -1);
 }
 
 HWTEST_F(FsckRepairTest, Run_FsckSignaled_ReturnFail, TestSize.Level0)
 {
     g_forkReturn = 12345; g_waitpidReturn = 12345; g_waitpidStatus = 9;
-    char *argv[] = { (char *)"/system/bin/fsck.f2fs", NULL };
+    char *argv[] = { const_cast<char *>("/system/bin/fsck.f2fs"), nullptr };
     EXPECT_EQ(RunFsckWithAnimation(1, argv), -1);
 }
 
@@ -1425,7 +1423,7 @@ HWTEST_F(FsckRepairTest, Run_WithFullFsck_ForksAnimation, TestSize.Level0)
 {
     g_forkReturn = 12345; g_waitpidReturn = 12345; g_waitpidStatus = 0; g_accessReturn = 0;
     QueueRead("FULL_FSCK started\n");
-    char *argv[] = { (char *)"/system/bin/fsck.f2fs", NULL };
+    char *argv[] = { const_cast<char *>("/system/bin/fsck.f2fs"), nullptr };
     RunFsckWithAnimation(1, argv);
     EXPECT_GE(g_forkCalls, 2);
 }
@@ -1434,7 +1432,7 @@ HWTEST_F(FsckRepairTest, Run_WithProgress_ForwardsToAnimation, TestSize.Level0)
 {
     g_forkReturn = 12345; g_waitpidReturn = 12345; g_waitpidStatus = 0; g_accessReturn = 0;
     QueueRead("FULL_FSCK started\n[FSCK] Check node 100 / 1000 (10.00%)\n[FSCK] Check node 500 / 1000 (50.00%)\n");
-    char *argv[] = { (char *)"/system/bin/fsck.f2fs", NULL };
+    char *argv[] = { const_cast<char *>("/system/bin/fsck.f2fs"), nullptr };
     RunFsckWithAnimation(1, argv);
     EXPECT_GE(g_writeCalls, 2);
 }
@@ -1443,7 +1441,7 @@ HWTEST_F(FsckRepairTest, Run_WithoutFullFsck_NoAnimation, TestSize.Level0)
 {
     g_forkReturn = 12345; g_waitpidReturn = 12345; g_waitpidStatus = 0;
     QueueRead("checking filesystem\n");
-    char *argv[] = { (char *)"/system/bin/fsck.f2fs", NULL };
+    char *argv[] = { const_cast<char *>("/system/bin/fsck.f2fs"), nullptr };
     RunFsckWithAnimation(1, argv);
     EXPECT_EQ(g_forkCalls, 1);
 }
@@ -1451,7 +1449,7 @@ HWTEST_F(FsckRepairTest, Run_WithoutFullFsck_NoAnimation, TestSize.Level0)
 HWTEST_F(FsckRepairTest, Run_EmptyOutput_NormalExit, TestSize.Level0)
 {
     g_forkReturn = 12345; g_waitpidReturn = 12345; g_waitpidStatus = 0;
-    char *argv[] = { (char *)"/system/bin/fsck.f2fs", NULL };
+    char *argv[] = { const_cast<char *>("/system/bin/fsck.f2fs"), nullptr };
     EXPECT_EQ(RunFsckWithAnimation(1, argv), 0);
     EXPECT_EQ(g_forkCalls, 1);
     EXPECT_EQ(g_killCalls, 0);
