@@ -486,13 +486,16 @@ HWTEST_F(LoopEventUnittest, Init_TestLEFreeBuffer_001, TestSize.Level1)
 HWTEST_F(LoopEventUnittest, Init_TestGetNextBuffer_001, TestSize.Level1)
 {
     StreamTask task = {};
+    LoopMutexInit(&task.mutex);
     OH_ListInit(&task.buffHead);
     EXPECT_EQ(GetNextBuffer(&task, nullptr), nullptr);
+    LoopMutexDestroy(&task.mutex);
 }
 
 HWTEST_F(LoopEventUnittest, Init_TestGetNextBuffer_002, TestSize.Level1)
 {
     StreamTask task = {};
+    LoopMutexInit(&task.mutex);
     OH_ListInit(&task.buffHead);
     LE_Buffer *first = CreateBuffer(1);
     LE_Buffer *second = CreateBuffer(1);
@@ -503,11 +506,13 @@ HWTEST_F(LoopEventUnittest, Init_TestGetNextBuffer_002, TestSize.Level1)
     EXPECT_EQ(GetNextBuffer(&task, nullptr), first);
     FreeBuffer(nullptr, nullptr, first);
     FreeBuffer(nullptr, nullptr, second);
+    LoopMutexDestroy(&task.mutex);
 }
 
 HWTEST_F(LoopEventUnittest, Init_TestGetNextBuffer_003, TestSize.Level1)
 {
     StreamTask task = {};
+    LoopMutexInit(&task.mutex);
     OH_ListInit(&task.buffHead);
     LE_Buffer *first = CreateBuffer(1);
     LE_Buffer *second = CreateBuffer(1);
@@ -518,11 +523,13 @@ HWTEST_F(LoopEventUnittest, Init_TestGetNextBuffer_003, TestSize.Level1)
     EXPECT_EQ(GetNextBuffer(&task, first), second);
     FreeBuffer(nullptr, nullptr, first);
     FreeBuffer(nullptr, nullptr, second);
+    LoopMutexDestroy(&task.mutex);
 }
 
 HWTEST_F(LoopEventUnittest, Init_TestGetNextBuffer_004, TestSize.Level1)
 {
     StreamTask task = {};
+    LoopMutexInit(&task.mutex);
     OH_ListInit(&task.buffHead);
     LE_Buffer *first = CreateBuffer(1);
     LE_Buffer *second = CreateBuffer(1);
@@ -533,5 +540,6 @@ HWTEST_F(LoopEventUnittest, Init_TestGetNextBuffer_004, TestSize.Level1)
     EXPECT_EQ(GetNextBuffer(&task, second), nullptr);
     FreeBuffer(nullptr, nullptr, first);
     FreeBuffer(nullptr, nullptr, second);
+    LoopMutexDestroy(&task.mutex);
 }
 }  // namespace init_ut

@@ -62,6 +62,8 @@ ohos_unittest("fstab_mount_unittest") {
     "-Wl,--wrap=getgroups",
     "-Wl,--wrap=setgroups",
     "-Wl,--wrap=NeedDoAllResize",
+    "-Wl,--wrap=ReadFstabFromFile",
+    "-Wl,--wrap=GetParameterFromCmdLine",
   ]
 
   if (target_cpu == "arm") {

@@ -19,7 +19,8 @@
 #include "fsck_group_wrapper.h"
 #include <sys/stat.h>
 #include <sys/mount.h>
-#include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include "init_utils.h"
 #include "securec.h"
 #include "erofs_mount_overlay.h"
@@ -45,6 +46,37 @@ size_t SnprintfSReturnZero(char *strDest, size_t destMax, size_t count, const ch
 #endif
 #endif
 
+namespace {
+using ReadFstabMockFunc = Fstab *(*)(const char *file, bool procMounts);
+
+ReadFstabMockFunc g_readFstabMock = nullptr;
+int g_readFstabCalls = 0;
+bool g_mockBootSlots = false;
+int g_getBootSlotsCalls = 0;
+}  // namespace
+
+extern "C" {
+Fstab *__real_ReadFstabFromFile(const char *file, bool procMounts);
+int __real_GetParameterFromCmdLine(const char *paramName, char *value, size_t valueLen);
+
+Fstab *__wrap_ReadFstabFromFile(const char *file, bool procMounts)
+{
+    if (g_readFstabMock != nullptr) {
+        ++g_readFstabCalls;
+        return g_readFstabMock(file, procMounts);
+    }
+    return __real_ReadFstabFromFile(file, procMounts);
+}
+
+int __wrap_GetParameterFromCmdLine(const char *paramName, char *value, size_t valueLen)
+{
+    if (g_mockBootSlots) {
+        ++g_getBootSlotsCalls;
+        return -1;
+    }
+    return __real_GetParameterFromCmdLine(paramName, value, valueLen);
+}
+}
 
 namespace OHOS {
 class FstabMountTest : public testing::Test {
@@ -753,89 +785,232 @@ HWTEST_F(FstabMountTest, MountOneItem_Resize_FILE_NOT_EXIST_001, TestSize.Level0
     EXPECT_EQ(rc, 0);
 }
 
-// ==================== MountOneWithFstabFile / FsManagerDmRemoveDevice tests ====================
+// ==================== MountOneWithFstabFile tests ====================
 
 namespace {
-constexpr const char *MOUNT_ONE_FSTAB_FILE = STARTUP_INIT_UT_PATH "/fstab_mount_one_api_test.fstab";
+constexpr const char *TEST_FSTAB_FILE = "/virtual/fstab_mount_one_api_test.fstab";
+int g_mountOneMountCalls = 0;
 
-void CreateMountOneFstabFile(const char *content)
+int MountOneMountCounter(const char *, const char *, const char *, unsigned long, const void *)
 {
-    FILE *fp = fopen(MOUNT_ONE_FSTAB_FILE, "w");
-    ASSERT_NE(fp, nullptr);
-    size_t len = strlen(content);
-    ASSERT_EQ(fwrite(content, 1, len, fp), len);
-    ASSERT_EQ(fclose(fp), 0);
+    ++g_mountOneMountCalls;
+    return -1;
 }
 
-void RemoveMountOneFstabFile()
+char *DuplicateTestString(const char *str)
 {
-    remove(MOUNT_ONE_FSTAB_FILE);
+    size_t size = strlen(str) + 1;
+    char *copy = (char *)calloc(size, 1);
+    if (copy != nullptr) {
+        memcpy(copy, str, size);
+    }
+    return copy;
+}
+
+void FreeTestFstabItem(FstabItem *item)
+{
+    if (item == nullptr) {
+        return;
+    }
+    free(item->deviceName);
+    free(item->mountPoint);
+    free(item->fsType);
+    free(item->mountOptions);
+    free(item);
+}
+
+FstabItem *CreateTestFstabItem(const char *deviceName, const char *mountPoint, const char *fsType, unsigned int flags)
+{
+    FstabItem *item = (FstabItem *)calloc(1, sizeof(FstabItem));
+    if (item == nullptr) {
+        return nullptr;
+    }
+    item->deviceName = DuplicateTestString(deviceName);
+    item->mountPoint = DuplicateTestString(mountPoint);
+    item->fsType = DuplicateTestString(fsType);
+    item->mountOptions = DuplicateTestString("defaults");
+    item->fsManagerFlags = flags;
+    if (item->deviceName == nullptr || item->mountPoint == nullptr ||
+        item->fsType == nullptr || item->mountOptions == nullptr) {
+        FreeTestFstabItem(item);
+        return nullptr;
+    }
+    return item;
+}
+
+Fstab *CreateTestFstabOneItem(const char *mountPoint, const char *fsType, unsigned int flags)
+{
+    Fstab *fstab = (Fstab *)calloc(1, sizeof(Fstab));
+    if (fstab == nullptr) {
+        return nullptr;
+    }
+    FstabItem *item = CreateTestFstabItem("/dev/block/by-name/unit_test_a", mountPoint, fsType, flags);
+    if (item == nullptr) {
+        free(fstab);
+        return nullptr;
+    }
+    fstab->head = fstab->tail = item;
+    return fstab;
+}
+
+Fstab *CreateTestFstabTwoItems()
+{
+    Fstab *fstab = (Fstab *)calloc(1, sizeof(Fstab));
+    if (fstab == nullptr) {
+        return nullptr;
+    }
+    FstabItem *first = CreateTestFstabItem("/dev/block/by-name/unit_test_a", "/unit_test/mount_a", "unit_test_fs", 0);
+    FstabItem *second = CreateTestFstabItem("/dev/block/by-name/unit_test_b", "/unit_test/mount_b", "unit_test_fs", 0);
+    if (first == nullptr || second == nullptr) {
+        FreeTestFstabItem(first);
+        FreeTestFstabItem(second);
+        free(fstab);
+        return nullptr;
+    }
+    fstab->head = first;
+    fstab->tail = second;
+    first->next = second;
+    return fstab;
 }
 }  // namespace
 
 HWTEST_F(FstabMountTest, MountOneWithFstabFile_001, TestSize.Level0)
 {
+    g_readFstabCalls = 0;
+    g_readFstabMock = [](const char *, bool) -> Fstab * {
+        return nullptr;
+    };
     EXPECT_EQ(MountOneWithFstabFile(nullptr, "/data", false), -1);
     EXPECT_EQ(MountOneWithFstabFile("", "/data", false), -1);
+    g_readFstabMock = nullptr;
+    EXPECT_EQ(g_readFstabCalls, 0);
 }
 
 HWTEST_F(FstabMountTest, MountOneWithFstabFile_002, TestSize.Level0)
 {
-    const char *notExistFile = STARTUP_INIT_UT_PATH "/fstab_mount_one_not_exist.fstab";
-    remove(notExistFile);
-    EXPECT_EQ(MountOneWithFstabFile(notExistFile, "/data", false), -1);
+    // ReadFstabFromFile returns NULL (simulated in memory, no real file is accessed).
+    g_readFstabCalls = 0;
+    g_readFstabMock = [](const char *, bool) -> Fstab * {
+        return nullptr;
+    };
+    int rc = MountOneWithFstabFile(TEST_FSTAB_FILE, "/unit_test/mount_a", false);
+    g_readFstabMock = nullptr;
+    EXPECT_EQ(rc, -1);
+    EXPECT_EQ(g_readFstabCalls, 1);
 }
 
 HWTEST_F(FstabMountTest, MountOneWithFstabFile_003, TestSize.Level0)
 {
-    CreateMountOneFstabFile("/dev/block/by-name/unit_test_a /unit_test/mount_a ext4 defaults wait\n");
-    int rc = MountOneWithFstabFile(MOUNT_ONE_FSTAB_FILE, "/unit_test/mount_b", false);
-    RemoveMountOneFstabFile();
+    g_readFstabCalls = 0;
+    g_readFstabMock = [](const char *, bool) -> Fstab * {
+        return CreateTestFstabOneItem("/unit_test/mount_a", "ext4", 0);
+    };
+    int rc = MountOneWithFstabFile(TEST_FSTAB_FILE, "/unit_test/mount_b", false);
+    g_readFstabMock = nullptr;
     EXPECT_EQ(rc, -1);
+    EXPECT_EQ(g_readFstabCalls, 1);
 }
 
 HWTEST_F(FstabMountTest, MountOneWithFstabFile_004, TestSize.Level0)
 {
     // required=false: a required item is not mounted again in the second stage.
-    CreateMountOneFstabFile("/dev/block/by-name/unit_test_a /unit_test/mount_a ext4 defaults required\n");
-    int rc = MountOneWithFstabFile(MOUNT_ONE_FSTAB_FILE, "/unit_test/mount_a", false);
-    RemoveMountOneFstabFile();
+    g_readFstabCalls = 0;
+    g_readFstabMock = [](const char *, bool) -> Fstab * {
+        return CreateTestFstabOneItem("/unit_test/mount_a", "ext4", FS_MANAGER_REQUIRED);
+    };
+    g_mountOneMountCalls = 0;
+    UpdateMountFunc(MountOneMountCounter);
+    int rc = MountOneWithFstabFile(TEST_FSTAB_FILE, "/unit_test/mount_a", false);
+    UpdateMountFunc(nullptr);
+    g_readFstabMock = nullptr;
     EXPECT_EQ(rc, 0);
+    EXPECT_EQ(g_mountOneMountCalls, 0);
+    EXPECT_EQ(g_readFstabCalls, 1);
 }
 
 HWTEST_F(FstabMountTest, MountOneWithFstabFile_005, TestSize.Level0)
 {
     // required=true only handles items with the required flag, others return 0 directly.
-    CreateMountOneFstabFile("/dev/block/by-name/unit_test_a /unit_test/mount_a ext4 defaults wait\n");
-    int rc = MountOneWithFstabFile(MOUNT_ONE_FSTAB_FILE, "/unit_test/mount_a", true);
-    RemoveMountOneFstabFile();
+    g_readFstabCalls = 0;
+    g_readFstabMock = [](const char *, bool) -> Fstab * {
+        return CreateTestFstabOneItem("/unit_test/mount_a", "ext4", 0);
+    };
+    g_mountOneMountCalls = 0;
+    UpdateMountFunc(MountOneMountCounter);
+    int rc = MountOneWithFstabFile(TEST_FSTAB_FILE, "/unit_test/mount_a", true);
+    UpdateMountFunc(nullptr);
+    g_readFstabMock = nullptr;
     EXPECT_EQ(rc, 0);
+    EXPECT_EQ(g_mountOneMountCalls, 0);
+    EXPECT_EQ(g_readFstabCalls, 1);
 }
 
 HWTEST_F(FstabMountTest, MountOneWithFstabFile_006, TestSize.Level0)
 {
-    // Match the second item; an unsupported fsType returns 0 inside MountOneItem.
-    CreateMountOneFstabFile(
-        "/dev/block/by-name/unit_test_a /unit_test/mount_a unit_test_fs defaults wait\n"
-        "/dev/block/by-name/unit_test_b /unit_test/mount_b unit_test_fs defaults wait\n");
-    int rc = MountOneWithFstabFile(MOUNT_ONE_FSTAB_FILE, "/unit_test/mount_b", false);
-    RemoveMountOneFstabFile();
+    // Multiple in-memory fstab items: the target mountPoint is matched; an unsupported fsType returns 0.
+    g_readFstabCalls = 0;
+    g_getBootSlotsCalls = 0;
+    g_mockBootSlots = true;
+    g_readFstabMock = [](const char *, bool) -> Fstab * {
+        return CreateTestFstabTwoItems();
+    };
+    g_mountOneMountCalls = 0;
+    UpdateMountFunc(MountOneMountCounter);
+    int rc = MountOneWithFstabFile(TEST_FSTAB_FILE, "/unit_test/mount_b", false);
+    UpdateMountFunc(nullptr);
+    g_readFstabMock = nullptr;
+    g_mockBootSlots = false;
     EXPECT_EQ(rc, 0);
+    EXPECT_EQ(g_mountOneMountCalls, 0);
+    EXPECT_EQ(g_readFstabCalls, 1);
+    EXPECT_EQ(g_getBootSlotsCalls, 1);
 }
 
 HWTEST_F(FstabMountTest, MountOneWithFstabFile_007, TestSize.Level0)
 {
-    CreateMountOneFstabFile("/dev/block/by-name/unit_test_a /unit_test/mount_a unit_test_fs defaults required\n");
-    int rc = MountOneWithFstabFile(MOUNT_ONE_FSTAB_FILE, "/unit_test/mount_a", true);
-    RemoveMountOneFstabFile();
+    // required=true and the item is required: MountOneItem returns 0 for an unsupported fsType.
+    g_readFstabCalls = 0;
+    g_getBootSlotsCalls = 0;
+    g_mockBootSlots = true;
+    g_readFstabMock = [](const char *, bool) -> Fstab * {
+        return CreateTestFstabOneItem("/unit_test/mount_a", "unit_test_fs", FS_MANAGER_REQUIRED);
+    };
+    g_mountOneMountCalls = 0;
+    UpdateMountFunc(MountOneMountCounter);
+    int rc = MountOneWithFstabFile(TEST_FSTAB_FILE, "/unit_test/mount_a", true);
+    UpdateMountFunc(nullptr);
+    g_readFstabMock = nullptr;
+    g_mockBootSlots = false;
     EXPECT_EQ(rc, 0);
+    EXPECT_EQ(g_mountOneMountCalls, 0);
+    EXPECT_EQ(g_readFstabCalls, 1);
+    EXPECT_EQ(g_getBootSlotsCalls, 1);
 }
+
+HWTEST_F(FstabMountTest, MountOneWithFstabFile_008, TestSize.Level0)
+{
+    // An existing but empty in-memory fstab has no item to mount and returns -1.
+    g_readFstabCalls = 0;
+    g_readFstabMock = [](const char *, bool) -> Fstab * {
+        return (Fstab *)calloc(1, sizeof(Fstab));
+    };
+    int rc = MountOneWithFstabFile(TEST_FSTAB_FILE, "/unit_test/mount_a", false);
+    g_readFstabMock = nullptr;
+    EXPECT_EQ(rc, -1);
+    EXPECT_EQ(g_readFstabCalls, 1);
+}
+
+// ==================== FsManagerDmRemoveDevice tests ====================
 
 HWTEST_F(FstabMountTest, FsManagerDmRemoveDevice_001, TestSize.Level0)
 {
+#ifndef SUPPORT_HVB
     // SUPPORT_HVB is not defined for fstab_mount_unittest, so the interface returns 0 directly.
     EXPECT_EQ(FsManagerDmRemoveDevice("/dev/block/dm-0"), 0);
     EXPECT_EQ(FsManagerDmRemoveDevice("unit_test_dm_device"), 0);
+#else
+    GTEST_SKIP() << "SUPPORT_HVB is defined; FsDmRemoveDevice delegation is not mocked in this target";
+#endif
 }
 
 // ==================== fsck repair animation tests ====================
