@@ -750,6 +750,7 @@ HWTEST_F(ParamServiceUnitTest, Init_TestParamServiceRestart_001, TestSize.Level1
     ParamServiceStop();
 }
 
+#ifndef OHOS_LITE
 HWTEST_F(ParamServiceUnitTest, Init_TestMiscShortReadRejected_001, TestSize.Level1)
 {
     const char *miscPath = STARTUP_INIT_UT_PATH "/misc_short_read";
@@ -785,6 +786,7 @@ HWTEST_F(ParamServiceUnitTest, Init_TestMiscShortReadRejected_001, TestSize.Leve
     (void)unlink(miscPath);
     PrepareCmdLineData();
 }
+#endif
 
 HWTEST_F(ParamServiceUnitTest, Init_TestWaitAddInvalidValueContent_001, TestSize.Level1)
 {

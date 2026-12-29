@@ -14,9 +14,12 @@
  */
 #include <gtest/gtest.h>
 
+#ifndef OHOS_LITE
 #include <cerrno>
 
 #include "func_wrapper.h"
+#endif
+
 #include "init_param.h"
 #include "init_utils.h"
 #include "param_stub.h"
@@ -274,6 +277,7 @@ HWTEST_F(ClientUnitTest, Init_TestClient_006, TestSize.Level0)
 #endif
 }
 
+#ifndef OHOS_LITE
 static ssize_t UtRecvFail(int fd, void *buf, size_t len, int flags)
 {
     (void)fd;
@@ -291,5 +295,6 @@ HWTEST_F(ClientUnitTest, Init_TestClientIpcErrorOnRecv_001, TestSize.Level0)
     UpdateRecvFunc(nullptr);
     EXPECT_EQ(ret, PARAM_CODE_IPC_ERROR);
 }
+#endif
 
 }  // namespace init_ut
