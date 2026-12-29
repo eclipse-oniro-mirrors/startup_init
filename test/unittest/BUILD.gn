@@ -222,6 +222,7 @@ ohos_unittest("init_unittest") {
     "//base/startup/init/ueventd/ueventd.c",
     "//base/startup/init/ueventd/ueventd_device_handler.c",
     "//base/startup/init/ueventd/ueventd_firmware_handler.c",
+    "ueventd/ueventd_main_test_wrapper.c",
     "//base/startup/init/ueventd/ueventd_read_cfg.c",
     "//base/startup/init/ueventd/ueventd_socket.c",
   ]

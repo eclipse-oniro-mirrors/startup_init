@@ -21,6 +21,7 @@
 #include <memory>
 #include <gtest/gtest.h>
 #include <sys/stat.h>
+#include <unistd.h>
 #include <sys/mount.h>
 #include <sys/sysmacros.h>
 #include <dirent.h>
@@ -31,6 +32,10 @@
 #include "ueventd.h"
 #include "ueventd_device_handler.h"
 #include "ueventd_socket.h"
+
+extern "C" {
+bool TestIsComplete(void);
+}
 
 using namespace testing::ext;
 
@@ -1006,6 +1011,9 @@ HWTEST_F(UeventdEventUnitTest, Init_UeventdEventUnitTest_MalformedUidGidKeys002,
 
 HWTEST_F(UeventdEventUnitTest, Init_UeventdEventUnitTest_HandleBlockDeviceTraversal001, TestSize.Level1)
 {
+    if (access("/dev/block", F_OK) != 0) {
+        EXPECT_EQ(mkdir("/dev/block", S_IRWXU | S_IRWXG | S_IROTH | S_IXOTH), 0);
+    }
     struct Uevent uevent = {
         .subsystem = "block",
         .syspath = "/devices/platform/test/block_traversal",
@@ -1054,6 +1062,21 @@ HWTEST_F(UeventdEventUnitTest, Init_UeventdEventUnitTest_HandleOtherDeviceUsbTra
     struct stat st{};
     EXPECT_EQ(stat("/dev", &st), 0);
     EXPECT_TRUE(S_ISDIR(st.st_mode));
+}
+
+HWTEST_F(UeventdEventUnitTest, Init_UeventdEventUnitTest_IsCompleteBranches_001, TestSize.Level1)
+{
+    ParamSecurityLabel *label = GetParamSecurityLabel();
+    ASSERT_NE(label, nullptr);
+    uint32_t oldUid = label->cred.uid;
+    label->cred.uid = 0;
+    uint32_t dataIndex = 0;
+    EXPECT_EQ(WriteParam("bootevent.boot.completed", "0123456789", &dataIndex, 0), 0);
+    EXPECT_FALSE(TestIsComplete());
+    EXPECT_EQ(WriteParam("bootevent.boot.completed", "true", &dataIndex, 0), 0);
+    EXPECT_TRUE(TestIsComplete());
+    EXPECT_TRUE(TestIsComplete());
+    label->cred.uid = oldUid;
 }
 
 } // UeventdUt

@@ -2103,6 +2103,23 @@ HWTEST_F(ServiceUnitTest, TestCpuArgsValueOutOfRange, TestSize.Level1)
     cJSON_Delete(jobItem);
 }
 
+HWTEST_F(ServiceUnitTest, TestCpuArgsEmptyArray, TestSize.Level1)
+{
+    const char *jsonStr = "{\"services\":{\"name\":\"test_cpu_empty\",\"path\":[\"/data/init_ut/test_service\"],"
+        "\"uid\":\"system\",\"gid\":[\"system\"],\"cpucore\":[]}}";
+    cJSON *jobItem = cJSON_Parse(jsonStr);
+    ASSERT_NE(jobItem, nullptr);
+    cJSON *serviceItem = cJSON_GetObjectItem(jobItem, "services");
+    ASSERT_NE(serviceItem, nullptr);
+    Service *service = AddService("test_cpu_empty");
+    ASSERT_NE(service, nullptr);
+    int ret = ParseOneService(serviceItem, service);
+    EXPECT_EQ(ret, 0);
+    EXPECT_EQ(service->cpuSet, nullptr);
+    ReleaseService(service);
+    cJSON_Delete(jobItem);
+}
+
 HWTEST_F(ServiceUnitTest, TestCpuArgsReparseReusesCpuSet, TestSize.Level1)
 {
     const char *jsonStr1 = "{\"services\":{\"name\":\"test_cpu_reparse\",\"path\":[\"/data/init_ut/test_service\"],"

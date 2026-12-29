@@ -753,12 +753,12 @@ HWTEST_F(ParamServiceUnitTest, Init_TestParamServiceRestart_001, TestSize.Level1
 HWTEST_F(ParamServiceUnitTest, Init_TestMiscShortReadRejected_001, TestSize.Level1)
 {
     const char *miscPath = STARTUP_INIT_UT_PATH "/misc_short_read";
-    char miscBuf[MISC_UPDATE_MESSAGE_SIZE / 8] = {0};
-    errno_t ret = strcpy_s(miscBuf, sizeof(miscBuf), "boot_normal");
+    char fullBuf[MISC_UPDATE_MESSAGE_SIZE] = {0};
+    errno_t ret = strcpy_s(fullBuf, sizeof(fullBuf), "boot_normal");
     ASSERT_EQ(ret, EOK);
     FILE *miscFp = fopen(miscPath, "wb");
     ASSERT_NE(miscFp, nullptr);
-    ASSERT_EQ(fwrite(miscBuf, 1, sizeof(miscBuf), miscFp), sizeof(miscBuf));
+    ASSERT_EQ(fwrite(fullBuf, 1, sizeof(fullBuf), miscFp), sizeof(fullBuf));
     (void)fclose(miscFp);
     std::string cmdLine = "bootgroup=device.boot.group earlycon=uart8250,mmio32,0xfe660000 "
         "root=PARTUUID=614e0000-0000 rw rootwait rootfstype=ext4 console=ttyFIQ0 hardware=rk3568 "
@@ -770,6 +770,17 @@ HWTEST_F(ParamServiceUnitTest, Init_TestMiscShortReadRejected_001, TestSize.Leve
     CreateTestFile(BOOT_CMD_LINE, cmdLine.c_str());
     char reason[MISC_COMMAND_SIZE] = {0};
     int readRet = GetRebootReasonFromMisc(reason, sizeof(reason));
+    ASSERT_EQ(readRet, 0);
+    ASSERT_STREQ(reason, "boot_normal");
+
+    char shortBuf[MISC_UPDATE_MESSAGE_SIZE / 8] = {0};
+    ret = strcpy_s(shortBuf, sizeof(shortBuf), "boot_normal");
+    ASSERT_EQ(ret, EOK);
+    miscFp = fopen(miscPath, "wb");
+    ASSERT_NE(miscFp, nullptr);
+    ASSERT_EQ(fwrite(shortBuf, 1, sizeof(shortBuf), miscFp), sizeof(shortBuf));
+    (void)fclose(miscFp);
+    readRet = GetRebootReasonFromMisc(reason, sizeof(reason));
     EXPECT_NE(readRet, 0);
     (void)unlink(miscPath);
     PrepareCmdLineData();
