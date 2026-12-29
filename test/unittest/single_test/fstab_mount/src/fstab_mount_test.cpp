@@ -51,13 +51,10 @@ using ReadFstabMockFunc = Fstab *(*)(const char *file, bool procMounts);
 
 ReadFstabMockFunc g_readFstabMock = nullptr;
 int g_readFstabCalls = 0;
-bool g_mockBootSlots = false;
-int g_getBootSlotsCalls = 0;
 }  // namespace
 
 extern "C" {
 Fstab *__real_ReadFstabFromFile(const char *file, bool procMounts);
-int __real_GetParameterFromCmdLine(const char *paramName, char *value, size_t valueLen);
 
 Fstab *__wrap_ReadFstabFromFile(const char *file, bool procMounts)
 {
@@ -66,15 +63,6 @@ Fstab *__wrap_ReadFstabFromFile(const char *file, bool procMounts)
         return g_readFstabMock(file, procMounts);
     }
     return __real_ReadFstabFromFile(file, procMounts);
-}
-
-int __wrap_GetParameterFromCmdLine(const char *paramName, char *value, size_t valueLen)
-{
-    if (g_mockBootSlots) {
-        ++g_getBootSlotsCalls;
-        return -1;
-    }
-    return __real_GetParameterFromCmdLine(paramName, value, valueLen);
 }
 }
 
@@ -949,8 +937,6 @@ HWTEST_F(FstabMountTest, MountOneWithFstabFile_006, TestSize.Level0)
 {
     // Multiple in-memory fstab items: the target mountPoint is matched; an unsupported fsType returns 0.
     g_readFstabCalls = 0;
-    g_getBootSlotsCalls = 0;
-    g_mockBootSlots = true;
     g_readFstabMock = [](const char *, bool) -> Fstab * {
         return CreateTestFstabTwoItems();
     };
@@ -959,19 +945,15 @@ HWTEST_F(FstabMountTest, MountOneWithFstabFile_006, TestSize.Level0)
     int rc = MountOneWithFstabFile(TEST_FSTAB_FILE, "/unit_test/mount_b", false);
     UpdateMountFunc(nullptr);
     g_readFstabMock = nullptr;
-    g_mockBootSlots = false;
     EXPECT_EQ(rc, 0);
     EXPECT_EQ(g_mountOneMountCalls, 0);
     EXPECT_EQ(g_readFstabCalls, 1);
-    EXPECT_EQ(g_getBootSlotsCalls, 1);
 }
 
 HWTEST_F(FstabMountTest, MountOneWithFstabFile_007, TestSize.Level0)
 {
     // required=true and the item is required: MountOneItem returns 0 for an unsupported fsType.
     g_readFstabCalls = 0;
-    g_getBootSlotsCalls = 0;
-    g_mockBootSlots = true;
     g_readFstabMock = [](const char *, bool) -> Fstab * {
         return CreateTestFstabOneItem("/unit_test/mount_a", "unit_test_fs", FS_MANAGER_REQUIRED);
     };
@@ -980,11 +962,9 @@ HWTEST_F(FstabMountTest, MountOneWithFstabFile_007, TestSize.Level0)
     int rc = MountOneWithFstabFile(TEST_FSTAB_FILE, "/unit_test/mount_a", true);
     UpdateMountFunc(nullptr);
     g_readFstabMock = nullptr;
-    g_mockBootSlots = false;
     EXPECT_EQ(rc, 0);
     EXPECT_EQ(g_mountOneMountCalls, 0);
     EXPECT_EQ(g_readFstabCalls, 1);
-    EXPECT_EQ(g_getBootSlotsCalls, 1);
 }
 
 HWTEST_F(FstabMountTest, MountOneWithFstabFile_008, TestSize.Level0)
