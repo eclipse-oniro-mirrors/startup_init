@@ -482,4 +482,56 @@ HWTEST_F(LoopEventUnittest, Init_TestLEFreeBuffer_001, TestSize.Level1)
     ASSERT_NE(handle, nullptr);
     LE_FreeBuffer(LE_GetDefaultLoop(), nullptr, handle);
 }
+
+HWTEST_F(LoopEventUnittest, Init_TestGetNextBuffer_001, TestSize.Level1)
+{
+    StreamTask task = {};
+    OH_ListInit(&task.buffHead);
+    EXPECT_EQ(GetNextBuffer(&task, nullptr), nullptr);
+}
+
+HWTEST_F(LoopEventUnittest, Init_TestGetNextBuffer_002, TestSize.Level1)
+{
+    StreamTask task = {};
+    OH_ListInit(&task.buffHead);
+    LE_Buffer *first = CreateBuffer(1);
+    LE_Buffer *second = CreateBuffer(1);
+    ASSERT_NE(first, nullptr);
+    ASSERT_NE(second, nullptr);
+    AddBuffer(&task, first);
+    AddBuffer(&task, second);
+    EXPECT_EQ(GetNextBuffer(&task, nullptr), first);
+    FreeBuffer(nullptr, nullptr, first);
+    FreeBuffer(nullptr, nullptr, second);
+}
+
+HWTEST_F(LoopEventUnittest, Init_TestGetNextBuffer_003, TestSize.Level1)
+{
+    StreamTask task = {};
+    OH_ListInit(&task.buffHead);
+    LE_Buffer *first = CreateBuffer(1);
+    LE_Buffer *second = CreateBuffer(1);
+    ASSERT_NE(first, nullptr);
+    ASSERT_NE(second, nullptr);
+    AddBuffer(&task, first);
+    AddBuffer(&task, second);
+    EXPECT_EQ(GetNextBuffer(&task, first), second);
+    FreeBuffer(nullptr, nullptr, first);
+    FreeBuffer(nullptr, nullptr, second);
+}
+
+HWTEST_F(LoopEventUnittest, Init_TestGetNextBuffer_004, TestSize.Level1)
+{
+    StreamTask task = {};
+    OH_ListInit(&task.buffHead);
+    LE_Buffer *first = CreateBuffer(1);
+    LE_Buffer *second = CreateBuffer(1);
+    ASSERT_NE(first, nullptr);
+    ASSERT_NE(second, nullptr);
+    AddBuffer(&task, first);
+    AddBuffer(&task, second);
+    EXPECT_EQ(GetNextBuffer(&task, second), nullptr);
+    FreeBuffer(nullptr, nullptr, first);
+    FreeBuffer(nullptr, nullptr, second);
+}
 }  // namespace init_ut

@@ -19,6 +19,7 @@
 #include "fsck_group_wrapper.h"
 #include <sys/stat.h>
 #include <sys/mount.h>
+#include <cstdio>
 #include "init_utils.h"
 #include "securec.h"
 #include "erofs_mount_overlay.h"
@@ -750,6 +751,91 @@ HWTEST_F(FstabMountTest, MountOneItem_Resize_FILE_NOT_EXIST_001, TestSize.Level0
     UpdateAccessFunc(nullptr);
     UpdateNeedDoAllResizeFunc(nullptr);
     EXPECT_EQ(rc, 0);
+}
+
+// ==================== MountOneWithFstabFile / FsManagerDmRemoveDevice tests ====================
+
+namespace {
+constexpr const char *MOUNT_ONE_FSTAB_FILE = STARTUP_INIT_UT_PATH "/fstab_mount_one_api_test.fstab";
+
+void CreateMountOneFstabFile(const char *content)
+{
+    FILE *fp = fopen(MOUNT_ONE_FSTAB_FILE, "w");
+    ASSERT_NE(fp, nullptr);
+    size_t len = strlen(content);
+    ASSERT_EQ(fwrite(content, 1, len, fp), len);
+    ASSERT_EQ(fclose(fp), 0);
+}
+
+void RemoveMountOneFstabFile()
+{
+    remove(MOUNT_ONE_FSTAB_FILE);
+}
+}  // namespace
+
+HWTEST_F(FstabMountTest, MountOneWithFstabFile_001, TestSize.Level0)
+{
+    EXPECT_EQ(MountOneWithFstabFile(nullptr, "/data", false), -1);
+    EXPECT_EQ(MountOneWithFstabFile("", "/data", false), -1);
+}
+
+HWTEST_F(FstabMountTest, MountOneWithFstabFile_002, TestSize.Level0)
+{
+    const char *notExistFile = STARTUP_INIT_UT_PATH "/fstab_mount_one_not_exist.fstab";
+    remove(notExistFile);
+    EXPECT_EQ(MountOneWithFstabFile(notExistFile, "/data", false), -1);
+}
+
+HWTEST_F(FstabMountTest, MountOneWithFstabFile_003, TestSize.Level0)
+{
+    CreateMountOneFstabFile("/dev/block/by-name/unit_test_a /unit_test/mount_a ext4 defaults wait\n");
+    int rc = MountOneWithFstabFile(MOUNT_ONE_FSTAB_FILE, "/unit_test/mount_b", false);
+    RemoveMountOneFstabFile();
+    EXPECT_EQ(rc, -1);
+}
+
+HWTEST_F(FstabMountTest, MountOneWithFstabFile_004, TestSize.Level0)
+{
+    // required=false: a required item is not mounted again in the second stage.
+    CreateMountOneFstabFile("/dev/block/by-name/unit_test_a /unit_test/mount_a ext4 defaults required\n");
+    int rc = MountOneWithFstabFile(MOUNT_ONE_FSTAB_FILE, "/unit_test/mount_a", false);
+    RemoveMountOneFstabFile();
+    EXPECT_EQ(rc, 0);
+}
+
+HWTEST_F(FstabMountTest, MountOneWithFstabFile_005, TestSize.Level0)
+{
+    // required=true only handles items with the required flag, others return 0 directly.
+    CreateMountOneFstabFile("/dev/block/by-name/unit_test_a /unit_test/mount_a ext4 defaults wait\n");
+    int rc = MountOneWithFstabFile(MOUNT_ONE_FSTAB_FILE, "/unit_test/mount_a", true);
+    RemoveMountOneFstabFile();
+    EXPECT_EQ(rc, 0);
+}
+
+HWTEST_F(FstabMountTest, MountOneWithFstabFile_006, TestSize.Level0)
+{
+    // Match the second item; an unsupported fsType returns 0 inside MountOneItem.
+    CreateMountOneFstabFile(
+        "/dev/block/by-name/unit_test_a /unit_test/mount_a unit_test_fs defaults wait\n"
+        "/dev/block/by-name/unit_test_b /unit_test/mount_b unit_test_fs defaults wait\n");
+    int rc = MountOneWithFstabFile(MOUNT_ONE_FSTAB_FILE, "/unit_test/mount_b", false);
+    RemoveMountOneFstabFile();
+    EXPECT_EQ(rc, 0);
+}
+
+HWTEST_F(FstabMountTest, MountOneWithFstabFile_007, TestSize.Level0)
+{
+    CreateMountOneFstabFile("/dev/block/by-name/unit_test_a /unit_test/mount_a unit_test_fs defaults required\n");
+    int rc = MountOneWithFstabFile(MOUNT_ONE_FSTAB_FILE, "/unit_test/mount_a", true);
+    RemoveMountOneFstabFile();
+    EXPECT_EQ(rc, 0);
+}
+
+HWTEST_F(FstabMountTest, FsManagerDmRemoveDevice_001, TestSize.Level0)
+{
+    // SUPPORT_HVB is not defined for fstab_mount_unittest, so the interface returns 0 directly.
+    EXPECT_EQ(FsManagerDmRemoveDevice("/dev/block/dm-0"), 0);
+    EXPECT_EQ(FsManagerDmRemoveDevice("unit_test_dm_device"), 0);
 }
 
 // ==================== fsck repair animation tests ====================
