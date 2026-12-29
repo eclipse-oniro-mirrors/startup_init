@@ -182,11 +182,11 @@ static int CreateDeviceNode(const struct Uevent *uevent, const char *deviceNode,
         return rc;
     }
     if (strncmp(deviceNode, "/dev/", strlen("/dev/")) != 0) {
-        INIT_LOGE("device path is not vaild, should be starts with /dev/");
+        INIT_LOGE("Device path is not valid, should be starts with /dev/");
         return rc;
     }
     if (strstr(deviceNode, "..") != NULL) {
-        INIT_LOGE("device path contains path traversal sequence");
+        INIT_LOGE("Device path contains path traversal sequence");
         return rc;
     }
 

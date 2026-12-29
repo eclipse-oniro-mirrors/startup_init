@@ -223,7 +223,7 @@ static void SaveDataUeventInfo(const struct Uevent *uevent)
     g_patchUeventInfo = (struct Uevent *)calloc(sizeof(struct Uevent), 1U);
     INIT_ERROR_CHECK(g_patchUeventInfo != NULL, return, "data uevent info alloc failed");
     g_patchUeventInfo->action = uevent->action;
-    g_patchUeventInfo->partitionNum = uevent->partitionName;
+    g_patchUeventInfo->partitionNum = uevent->partitionNum;
     g_patchUeventInfo->major = uevent->major;
     g_patchUeventInfo->minor = uevent->minor;
     g_patchUeventInfo->ug = uevent->ug;
