@@ -1096,7 +1096,8 @@ static void SetupFsckMocks()
         if (s) {
             *s = g_waitpidStatus;
         }
-        return g_waitpidReturn; });
+        return g_waitpidReturn;
+    });
     UpdateKillFunc([](pid_t p, int s) -> int { g_killCalls++; g_lastKillPid = p; g_lastKillSig = s; return 0; });
     UpdateCloseFunc([](int fd) -> int { g_closeCalls++; return 0; });
     UpdateWriteFunc([](int fd, const void *buf, size_t count) -> ssize_t {
@@ -1104,7 +1105,8 @@ static void SetupFsckMocks()
         if (count > 0 && buf) {
             g_lastWriteData.assign(static_cast<const char *>(buf), count);
         }
-        return static_cast<ssize_t>(count); });
+        return static_cast<ssize_t>(count);
+    });
     UpdateReadFunc([](int fd, void *buf, size_t count) -> ssize_t {
         g_readCalls++;
         if (g_readIndex >= g_readQueue.size()) {
@@ -1121,10 +1123,17 @@ static void SetupFsckMocks()
         if (n > 0 && buf) {
             memcpy_s(buf, count, c.data.data(), n);
         }
-        return n; });
+        return n;
+    });
     UpdatePipeFunc([](int fds[2]) -> int { g_pipeCalls++; fds[0] = 200; fds[1] = 201; return 0; });
     UpdatePipe2Func([](int fds[2], int f) -> int {
-        g_pipe2Calls++; if (g_pipe2Return == 0) { fds[0] = 200; fds[1] = 201; } return g_pipe2Return; });
+        g_pipe2Calls++;
+        if (g_pipe2Return == 0) {
+            fds[0] = 200;
+            fds[1] = 201;
+        }
+        return g_pipe2Return;
+    });
     UpdatePollFunc([](struct pollfd *f, unsigned long n, int t) -> int { g_pollCalls++; return 0; });
     UpdateFcntlFunc([](int fd, int fl, unsigned long a) -> int { g_fcntlCalls++; return g_fcntlReturn; }, -1);
     static struct group g_grpStorage;
@@ -1312,7 +1321,10 @@ HWTEST_F(FsckRepairTest, SendProgress_WriteFail_CloseInput, TestSize.Level0)
     const char *t = "[FSCK] Check node 100 / 1000 (10.00%)";
     memcpy_s(d.line, sizeof(d.line), t, strlen(t)); d.used = strlen(t);
     UpdateWriteFunc([](int fd, const void *buf, size_t count) -> ssize_t {
-        g_writeCalls++; errno = EPIPE; return -1; });
+        g_writeCalls++;
+        errno = EPIPE;
+        return -1;
+    });
     FsckSendProgress(&d);
     EXPECT_GE(g_writeCalls, 1);
     EXPECT_EQ(d.animationInput, -1);
@@ -1325,7 +1337,10 @@ HWTEST_F(FsckRepairTest, SendProgress_Eagain_Skip, TestSize.Level0)
     const char *t = "[FSCK] Check node 200 / 1000 (20.00%)";
     memcpy_s(d.line, sizeof(d.line), t, strlen(t)); d.used = strlen(t);
     UpdateWriteFunc([](int fd, const void *buf, size_t count) -> ssize_t {
-        g_writeCalls++; errno = EAGAIN; return -1; });
+        g_writeCalls++;
+        errno = EAGAIN;
+        return -1;
+    });
     FsckSendProgress(&d);
     EXPECT_GE(g_writeCalls, 1);
     EXPECT_NE(d.animationInput, -1);
