@@ -197,7 +197,7 @@ void ReportStartupReboot(const char *argv)
     }
     char mode[32] = {0};
     if (strcpy_s(mode, sizeof(mode), argv) != 0) {
-        INIT_LOGE("failed copy argv");
+        INIT_LOGE("Failed to copy argv");
         return;
     }
     HiSysEventParam params[] = {

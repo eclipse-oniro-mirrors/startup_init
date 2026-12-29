@@ -138,7 +138,7 @@ static int StartProcessByParameter(const char *parameter, const char *name, cons
         ret = strncat_s(nameValue, len, name, strlen(name));
         if (ret != 0) {
             free(nameValue);
-            BEGET_LOGE("failed cat name");
+            BEGET_LOGE("Failed to cat name");
             return -1;
         }
         for (int j = 0; j < extArgc; j++) {
@@ -148,7 +148,7 @@ static int StartProcessByParameter(const char *parameter, const char *name, cons
             }
             if (ret != 0) {
                 free(nameValue);
-                BEGET_LOGE("failed cat name");
+                BEGET_LOGE("Failed to cat name");
                 return -1;
             }
         }
@@ -422,7 +422,7 @@ int StartServiceByTimer(const char *serviceName, uint64_t timeout)
     // restrict timeout value, not too long.
     char value[PARAM_VALUE_LEN_MAX] = {};
     if (snprintf_s(value, PARAM_NAME_LEN_MAX, PARAM_NAME_LEN_MAX - 1, "%s|%llu", serviceName, timeout) == -1) {
-        BEGET_LOGE("failed build parameter value");
+        BEGET_LOGE("Failed to build parameter value");
         return -1;
     }
     return SystemSetParameter("ohos.servicectrl.timer_start", value);

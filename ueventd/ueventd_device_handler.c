@@ -166,7 +166,7 @@ static int CreateDeviceNodeWithPermissions(const struct Uevent *uevent, const ch
         return rc;
     }
     if (strncmp(deviceNode, "/dev/input", strlen("/dev/input")) == 0) {
-        INIT_LOGI("Create device node = %s", deviceNode);
+        INIT_LOGI("Create device node %s", deviceNode);
     }
     AdjustDeviceNodePermissions(deviceNode, uid, gid, mode);
     (void)setegid(0);
