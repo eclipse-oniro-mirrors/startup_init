@@ -529,6 +529,30 @@ HWTEST_F(WatcherAgentUnitTest, Init_TestRefreshWatcherFailKeepAgent_001, TestSiz
     RestoreService();
 }
 
+HWTEST_F(WatcherAgentUnitTest, Init_TestRefreshWatcherInImageFailKeepAgent_001, TestSize.Level0)
+{
+    sptr<TestWatcherManagerStub> stub = InjectWatcherManagerStub();
+    ASSERT_NE(stub, nullptr);
+    WatcherManagerKits &instance = WatcherManagerKits::GetInstance();
+    int ret = SystemWatchParameterInImage("test.permission.watcher.keeping.e", TestParameterChange,
+        reinterpret_cast<void *>(1));
+    EXPECT_EQ(ret, 0);
+    sptr<Watcher> agentBefore = instance.remoteWatcher_;
+    uint32_t idBefore = instance.remoteWatcherId_;
+    EXPECT_NE(agentBefore, nullptr);
+    stub->refreshWatcherResults_.push(-1);
+    ret = SystemWatchParameterInImage("test.permission.watcher.keeping.e", TestParameterChange,
+        reinterpret_cast<void *>(2));
+    EXPECT_EQ(ret, -1);
+    EXPECT_EQ(stub->refreshWatcherCount_, 1u);
+    EXPECT_EQ(stub->addRemoteWatcherCount_, 1u);
+    EXPECT_EQ(instance.remoteWatcher_, agentBefore);
+    EXPECT_EQ(instance.remoteWatcherId_, idBefore);
+    EXPECT_EQ(instance.watchers_.find("test.permission.watcher.keeping.e") != instance.watchers_.end(),
+        true);
+    RestoreService();
+}
+
 // AddWatcherInImage failure must keep the agent and previously cached subscribers.
 HWTEST_F(WatcherAgentUnitTest, Init_TestAddWatcherInImageFailKeepAgent_001, TestSize.Level0)
 {

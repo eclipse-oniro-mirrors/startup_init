@@ -195,6 +195,23 @@ int __wrap_close(int fd)
     }
 }
 
+// start wrap recv
+static RecvFunc g_recv = NULL;
+void UpdateRecvFunc(RecvFunc func)
+{
+    g_recv = func;
+}
+
+ssize_t WrapRecv(int fd, void *buf, size_t len, int flags) __asm__("__wrap_recv");
+ssize_t WrapRecv(int fd, void *buf, size_t len, int flags)
+{
+    if (g_recv) {
+        return g_recv(fd, buf, len, flags);
+    } else {
+        return RealRecv(fd, buf, len, flags);
+    }
+}
+
 // start wrap strcpy_s
 static StrcpySFunc g_strcpy_s = NULL;
 void UpdateStrcpySFunc(StrcpySFunc func)

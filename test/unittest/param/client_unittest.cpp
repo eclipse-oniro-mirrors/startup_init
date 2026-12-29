@@ -14,6 +14,9 @@
  */
 #include <gtest/gtest.h>
 
+#include <cerrno>
+
+#include "func_wrapper.h"
 #include "init_param.h"
 #include "init_utils.h"
 #include "param_stub.h"
@@ -269,6 +272,24 @@ HWTEST_F(ClientUnitTest, Init_TestClient_006, TestSize.Level0)
     ret = SystemGetParameter("test.type.xxx", value, &len);
     EXPECT_EQ(ret, PARAM_CODE_NOT_FOUND);
 #endif
+}
+
+static ssize_t UtRecvFail(int fd, void *buf, size_t len, int flags)
+{
+    (void)fd;
+    (void)buf;
+    (void)len;
+    (void)flags;
+    errno = ECONNRESET;
+    return -1;
+}
+
+HWTEST_F(ClientUnitTest, Init_TestClientIpcErrorOnRecv_001, TestSize.Level0)
+{
+    UpdateRecvFunc(UtRecvFail);
+    int ret = SystemWaitParameter("test.wait.ipcerr.noexist", "*", 1);
+    UpdateRecvFunc(nullptr);
+    EXPECT_EQ(ret, PARAM_CODE_IPC_ERROR);
 }
 
 }  // namespace init_ut

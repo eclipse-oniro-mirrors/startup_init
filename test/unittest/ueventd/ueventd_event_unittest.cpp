@@ -1004,4 +1004,56 @@ HWTEST_F(UeventdEventUnitTest, Init_UeventdEventUnitTest_MalformedUidGidKeys002,
     EXPECT_EQ(outEvent.ug.gid, 0);
 }
 
+HWTEST_F(UeventdEventUnitTest, Init_UeventdEventUnitTest_HandleBlockDeviceTraversal001, TestSize.Level1)
+{
+    struct Uevent uevent = {
+        .subsystem = "block",
+        .syspath = "/devices/platform/test/block_traversal",
+        .deviceName = "..",
+        .partitionName = "test",
+        .firmware = "",
+        .action = ACTION_ADD,
+        .partitionNum = 1,
+        .major = 7,
+        .minor = 9,
+        .ug = {
+            .uid = 0,
+            .gid = 0,
+        },
+        .busNum = 0,
+        .devNum = 0,
+    };
+
+    HandleBlockDeviceEvent(&uevent);
+    struct stat st{};
+    EXPECT_EQ(stat("/dev/block", &st), 0);
+    EXPECT_TRUE(S_ISDIR(st.st_mode));
+}
+
+HWTEST_F(UeventdEventUnitTest, Init_UeventdEventUnitTest_HandleOtherDeviceUsbTraversal001, TestSize.Level1)
+{
+    struct Uevent uevent = {
+        .subsystem = "usb",
+        .syspath = "/devices/platform/test/usb_traversal",
+        .deviceName = "../usb_traversal",
+        .partitionName = "",
+        .firmware = "",
+        .action = ACTION_ADD,
+        .partitionNum = 1,
+        .major = 7,
+        .minor = 10,
+        .ug = {
+            .uid = 0,
+            .gid = 0,
+        },
+        .busNum = 1,
+        .devNum = 2,
+    };
+
+    HandleOtherDeviceEvent(&uevent);
+    struct stat st{};
+    EXPECT_EQ(stat("/dev", &st), 0);
+    EXPECT_TRUE(S_ISDIR(st.st_mode));
+}
+
 } // UeventdUt

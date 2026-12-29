@@ -62,6 +62,7 @@ ohos_unittest("init_unittest") {
       "-Wl,--wrap=open",
       "-Wl,--wrap=close",
       "-Wl,--wrap=ioctl",
+      "-Wl,--wrap=recv",
       "-Wl,--wrap=calloc",
       "-Wl,--wrap=strdup",
       "-Wl,--wrap=SystemSetParameter",
