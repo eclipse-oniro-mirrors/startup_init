@@ -19,6 +19,8 @@
 #include "fsck_group_wrapper.h"
 #include <sys/stat.h>
 #include <sys/mount.h>
+#include <cstdlib>
+#include <cstring>
 #include "init_utils.h"
 #include "securec.h"
 #include "erofs_mount_overlay.h"
@@ -44,6 +46,26 @@ size_t SnprintfSReturnZero(char *strDest, size_t destMax, size_t count, const ch
 #endif
 #endif
 
+namespace {
+using ReadFstabMockFunc = Fstab *(*)(const char *file, bool procMounts);
+
+ReadFstabMockFunc g_readFstabMock = nullptr;
+int g_readFstabCalls = 0;
+}  // namespace
+
+extern "C" {
+Fstab *RealReadFstabFromFile(const char *file, bool procMounts) __asm__("__real_ReadFstabFromFile");
+Fstab *WrapReadFstabFromFile(const char *file, bool procMounts) __asm__("__wrap_ReadFstabFromFile");
+
+Fstab *WrapReadFstabFromFile(const char *file, bool procMounts)
+{
+    if (g_readFstabMock != nullptr) {
+        ++g_readFstabCalls;
+        return g_readFstabMock(file, procMounts);
+    }
+    return RealReadFstabFromFile(file, procMounts);
+}
+}
 
 namespace OHOS {
 class FstabMountTest : public testing::Test {
@@ -752,6 +774,226 @@ HWTEST_F(FstabMountTest, MountOneItem_Resize_FILE_NOT_EXIST_001, TestSize.Level0
     EXPECT_EQ(rc, 0);
 }
 
+// ==================== MountOneWithFstabFile tests ====================
+
+namespace {
+constexpr const char *TEST_FSTAB_FILE = "/virtual/fstab_mount_one_api_test.fstab";
+int g_mountOneMountCalls = 0;
+
+int MountOneMountCounter(const char *, const char *, const char *, unsigned long, const void *)
+{
+    ++g_mountOneMountCalls;
+    return -1;
+}
+
+char *DuplicateTestString(const char *str)
+{
+    size_t size = strlen(str) + 1;
+    char *copy = static_cast<char *>(calloc(size, 1));
+    if (copy != nullptr) {
+        memcpy_s(copy, size, str, size);
+    }
+    return copy;
+}
+
+void FreeTestFstabItem(FstabItem *item)
+{
+    if (item == nullptr) {
+        return;
+    }
+    free(item->deviceName);
+    free(item->mountPoint);
+    free(item->fsType);
+    free(item->mountOptions);
+    free(item);
+}
+
+FstabItem *CreateTestFstabItem(const char *deviceName, const char *mountPoint, const char *fsType, unsigned int flags)
+{
+    FstabItem *item = (FstabItem *)calloc(1, sizeof(FstabItem));
+    if (item == nullptr) {
+        return nullptr;
+    }
+    item->deviceName = DuplicateTestString(deviceName);
+    item->mountPoint = DuplicateTestString(mountPoint);
+    item->fsType = DuplicateTestString(fsType);
+    item->mountOptions = DuplicateTestString("defaults");
+    item->fsManagerFlags = flags;
+    if (item->deviceName == nullptr || item->mountPoint == nullptr ||
+        item->fsType == nullptr || item->mountOptions == nullptr) {
+        FreeTestFstabItem(item);
+        return nullptr;
+    }
+    return item;
+}
+
+Fstab *CreateTestFstabOneItem(const char *mountPoint, const char *fsType, unsigned int flags)
+{
+    Fstab *fstab = (Fstab *)calloc(1, sizeof(Fstab));
+    if (fstab == nullptr) {
+        return nullptr;
+    }
+    FstabItem *item = CreateTestFstabItem("/dev/block/by-name/unit_test_a", mountPoint, fsType, flags);
+    if (item == nullptr) {
+        free(fstab);
+        return nullptr;
+    }
+    fstab->head = fstab->tail = item;
+    return fstab;
+}
+
+Fstab *CreateTestFstabTwoItems()
+{
+    Fstab *fstab = (Fstab *)calloc(1, sizeof(Fstab));
+    if (fstab == nullptr) {
+        return nullptr;
+    }
+    FstabItem *first = CreateTestFstabItem("/dev/block/by-name/unit_test_a", "/unit_test/mount_a", "unit_test_fs", 0);
+    FstabItem *second = CreateTestFstabItem("/dev/block/by-name/unit_test_b", "/unit_test/mount_b", "unit_test_fs", 0);
+    if (first == nullptr || second == nullptr) {
+        FreeTestFstabItem(first);
+        FreeTestFstabItem(second);
+        free(fstab);
+        return nullptr;
+    }
+    fstab->head = first;
+    fstab->tail = second;
+    first->next = second;
+    return fstab;
+}
+}  // namespace
+
+HWTEST_F(FstabMountTest, MountOneWithFstabFile_001, TestSize.Level0)
+{
+    g_readFstabCalls = 0;
+    g_readFstabMock = [](const char *, bool) -> Fstab * {
+        return nullptr;
+    };
+    EXPECT_EQ(MountOneWithFstabFile(nullptr, "/data", false), -1);
+    EXPECT_EQ(MountOneWithFstabFile("", "/data", false), -1);
+    g_readFstabMock = nullptr;
+    EXPECT_EQ(g_readFstabCalls, 0);
+}
+
+HWTEST_F(FstabMountTest, MountOneWithFstabFile_002, TestSize.Level0)
+{
+    // ReadFstabFromFile returns nullptr (simulated in memory, no real file is accessed).
+    g_readFstabCalls = 0;
+    g_readFstabMock = [](const char *, bool) -> Fstab * {
+        return nullptr;
+    };
+    int rc = MountOneWithFstabFile(TEST_FSTAB_FILE, "/unit_test/mount_a", false);
+    g_readFstabMock = nullptr;
+    EXPECT_EQ(rc, -1);
+    EXPECT_EQ(g_readFstabCalls, 1);
+}
+
+HWTEST_F(FstabMountTest, MountOneWithFstabFile_003, TestSize.Level0)
+{
+    g_readFstabCalls = 0;
+    g_readFstabMock = [](const char *, bool) -> Fstab * {
+        return CreateTestFstabOneItem("/unit_test/mount_a", "ext4", 0);
+    };
+    int rc = MountOneWithFstabFile(TEST_FSTAB_FILE, "/unit_test/mount_b", false);
+    g_readFstabMock = nullptr;
+    EXPECT_EQ(rc, -1);
+    EXPECT_EQ(g_readFstabCalls, 1);
+}
+
+HWTEST_F(FstabMountTest, MountOneWithFstabFile_004, TestSize.Level0)
+{
+    // required=false: a required item is not mounted again in the second stage.
+    g_readFstabCalls = 0;
+    g_readFstabMock = [](const char *, bool) -> Fstab * {
+        return CreateTestFstabOneItem("/unit_test/mount_a", "ext4", FS_MANAGER_REQUIRED);
+    };
+    g_mountOneMountCalls = 0;
+    UpdateMountFunc(MountOneMountCounter);
+    int rc = MountOneWithFstabFile(TEST_FSTAB_FILE, "/unit_test/mount_a", false);
+    UpdateMountFunc(nullptr);
+    g_readFstabMock = nullptr;
+    EXPECT_EQ(rc, 0);
+    EXPECT_EQ(g_mountOneMountCalls, 0);
+    EXPECT_EQ(g_readFstabCalls, 1);
+}
+
+HWTEST_F(FstabMountTest, MountOneWithFstabFile_005, TestSize.Level0)
+{
+    // required=true only handles items with the required flag, others return 0 directly.
+    g_readFstabCalls = 0;
+    g_readFstabMock = [](const char *, bool) -> Fstab * {
+        return CreateTestFstabOneItem("/unit_test/mount_a", "ext4", 0);
+    };
+    g_mountOneMountCalls = 0;
+    UpdateMountFunc(MountOneMountCounter);
+    int rc = MountOneWithFstabFile(TEST_FSTAB_FILE, "/unit_test/mount_a", true);
+    UpdateMountFunc(nullptr);
+    g_readFstabMock = nullptr;
+    EXPECT_EQ(rc, 0);
+    EXPECT_EQ(g_mountOneMountCalls, 0);
+    EXPECT_EQ(g_readFstabCalls, 1);
+}
+
+HWTEST_F(FstabMountTest, MountOneWithFstabFile_006, TestSize.Level0)
+{
+    // Multiple in-memory fstab items: the target mountPoint is matched; an unsupported fsType returns 0.
+    g_readFstabCalls = 0;
+    g_readFstabMock = [](const char *, bool) -> Fstab * {
+        return CreateTestFstabTwoItems();
+    };
+    g_mountOneMountCalls = 0;
+    UpdateMountFunc(MountOneMountCounter);
+    int rc = MountOneWithFstabFile(TEST_FSTAB_FILE, "/unit_test/mount_b", false);
+    UpdateMountFunc(nullptr);
+    g_readFstabMock = nullptr;
+    EXPECT_EQ(rc, 0);
+    EXPECT_EQ(g_mountOneMountCalls, 0);
+    EXPECT_EQ(g_readFstabCalls, 1);
+}
+
+HWTEST_F(FstabMountTest, MountOneWithFstabFile_007, TestSize.Level0)
+{
+    // required=true and the item is required: MountOneItem returns 0 for an unsupported fsType.
+    g_readFstabCalls = 0;
+    g_readFstabMock = [](const char *, bool) -> Fstab * {
+        return CreateTestFstabOneItem("/unit_test/mount_a", "unit_test_fs", FS_MANAGER_REQUIRED);
+    };
+    g_mountOneMountCalls = 0;
+    UpdateMountFunc(MountOneMountCounter);
+    int rc = MountOneWithFstabFile(TEST_FSTAB_FILE, "/unit_test/mount_a", true);
+    UpdateMountFunc(nullptr);
+    g_readFstabMock = nullptr;
+    EXPECT_EQ(rc, 0);
+    EXPECT_EQ(g_mountOneMountCalls, 0);
+    EXPECT_EQ(g_readFstabCalls, 1);
+}
+
+HWTEST_F(FstabMountTest, MountOneWithFstabFile_008, TestSize.Level0)
+{
+    // An existing but empty in-memory fstab has no item to mount and returns -1.
+    g_readFstabCalls = 0;
+    g_readFstabMock = [](const char *, bool) -> Fstab * {
+        return (Fstab *)calloc(1, sizeof(Fstab));
+    };
+    int rc = MountOneWithFstabFile(TEST_FSTAB_FILE, "/unit_test/mount_a", false);
+    g_readFstabMock = nullptr;
+    EXPECT_EQ(rc, -1);
+    EXPECT_EQ(g_readFstabCalls, 1);
+}
+
+// ==================== FsManagerDmRemoveDevice tests ====================
+
+HWTEST_F(FstabMountTest, FsManagerDmRemoveDevice_001, TestSize.Level0)
+{
+#ifndef SUPPORT_HVB
+    // SUPPORT_HVB is not defined for fstab_mount_unittest, so the interface returns 0 directly.
+    EXPECT_EQ(FsManagerDmRemoveDevice("/dev/block/dm-0"), 0);
+    EXPECT_EQ(FsManagerDmRemoveDevice("unit_test_dm_device"), 0);
+#else
+    GTEST_SKIP() << "SUPPORT_HVB is defined; FsDmRemoveDevice delegation is not mocked in this target";
+#endif
+}
+
 // ==================== fsck repair animation tests ====================
 
 #ifdef __cplusplus
@@ -851,25 +1093,42 @@ static void SetupFsckMocks()
     UpdateForkFunc([]() -> pid_t { g_forkCalls++; return g_forkReturn; });
     UpdateWaitpidFunc([](pid_t p, int *s, int o) -> pid_t {
         g_waitpidCalls++; g_lastKillPid = p;
-        if (s) *s = g_waitpidStatus; return g_waitpidReturn; });
+        if (s) {
+            *s = g_waitpidStatus;
+        }
+        return g_waitpidReturn;
+    });
     UpdateKillFunc([](pid_t p, int s) -> int { g_killCalls++; g_lastKillPid = p; g_lastKillSig = s; return 0; });
     UpdateCloseFunc([](int fd) -> int { g_closeCalls++; return 0; });
     UpdateWriteFunc([](int fd, const void *buf, size_t count) -> ssize_t {
         g_writeCalls++;
         if (count > 0 && buf) g_lastWriteData.assign((const char *)buf, count);
-        return (ssize_t)count; });
+        return static_cast<ssize_t>(count);
+    });
     UpdateReadFunc([](int fd, void *buf, size_t count) -> ssize_t {
         g_readCalls++;
-        if (g_readIndex >= g_readQueue.size()) return 0;
+        if (g_readIndex >= g_readQueue.size()) {
+            return 0;
+        }
         const auto &c = g_readQueue[g_readIndex++];
-        if (c.isError) return -1;
+        if (c.isError) {
+            return -1;
+        }
         ssize_t n = (ssize_t)c.data.size();
-        if (n > (ssize_t)count) n = (ssize_t)count;
+        if (n > static_cast<ssize_t>(count)) {
+            n = static_cast<ssize_t>(count);
+        }
         if (n > 0 && buf) memcpy(buf, c.data.data(), n);
         return n; });
     UpdatePipeFunc([](int fds[2]) -> int { g_pipeCalls++; fds[0] = 200; fds[1] = 201; return 0; });
     UpdatePipe2Func([](int fds[2], int f) -> int {
-        g_pipe2Calls++; if (g_pipe2Return == 0) { fds[0] = 200; fds[1] = 201; } return g_pipe2Return; });
+        g_pipe2Calls++;
+        if (g_pipe2Return == 0) {
+            fds[0] = 200; // 200 is fake pipe read fd.
+            fds[1] = 201; // 201 is fake pipe write fd.
+        }
+        return g_pipe2Return;
+    });
     UpdatePollFunc([](struct pollfd *f, unsigned long n, int t) -> int { g_pollCalls++; return 0; });
     UpdateFcntlFunc([](int fd, int fl, unsigned long a) -> int { g_fcntlCalls++; return g_fcntlReturn; }, -1);
     static struct group g_grpStorage;
@@ -1073,7 +1332,9 @@ HWTEST_F(FsckRepairTest, ConsumeByte_LineTooLong_DroppingLine, TestSize.Level0)
     char longText[1100];
     memset(longText, 'A', sizeof(longText) - 1);
     longText[sizeof(longText) - 1] = '\0';
-    for (size_t i = 0; i < strlen(longText); ++i) FsckConsumeByte(&d, longText[i]);
+    for (size_t i = 0; i < strlen(longText); ++i) {
+        FsckConsumeByte(&d, longText[i]);
+    }
     EXPECT_EQ(d.droppingLine, true);
     EXPECT_EQ(g_writeCalls, 0);
     FsckConsumeByte(&d, '\n');
@@ -1111,19 +1372,19 @@ HWTEST_F(FsckRepairTest, StopAnim_AnimationTimeout_SigTerm, TestSize.Level0)
 
 HWTEST_F(FsckRepairTest, Run_InvalidArgs_ReturnFail, TestSize.Level0)
 {
-    char *argv[] = { (char *)"/system/bin/fsck.f2fs", NULL };
+    char *argv[] = { const_cast<char *>("/system/bin/fsck.f2fs"), nullptr };
     EXPECT_EQ(RunFsckWithAnimation(0, argv), -1);
 }
 
 HWTEST_F(FsckRepairTest, Run_NullArgv_ReturnFail, TestSize.Level0)
 {
-    EXPECT_EQ(RunFsckWithAnimation(1, NULL), -1);
+    EXPECT_EQ(RunFsckWithAnimation(1, nullptr), -1);
 }
 
 HWTEST_F(FsckRepairTest, Run_Pipe2Fail_FallbackExecCommand, TestSize.Level0)
 {
     g_pipe2Return = -1;
-    char *argv[] = { (char *)"/system/bin/fsck.f2fs", NULL };
+    char *argv[] = { const_cast<char *>("/system/bin/fsck.f2fs"), nullptr };
     RunFsckWithAnimation(1, argv);
     EXPECT_GE(g_pipe2Calls, 1);
     EXPECT_GE(g_forkCalls, 1);
@@ -1132,7 +1393,7 @@ HWTEST_F(FsckRepairTest, Run_Pipe2Fail_FallbackExecCommand, TestSize.Level0)
 HWTEST_F(FsckRepairTest, Run_ForkFail_ReturnFail, TestSize.Level0)
 {
     g_forkReturn = -1;
-    char *argv[] = { (char *)"/system/bin/fsck.f2fs", NULL };
+    char *argv[] = { const_cast<char *>("/system/bin/fsck.f2fs"), nullptr };
     EXPECT_EQ(RunFsckWithAnimation(1, argv), -1);
     EXPECT_GE(g_closeCalls, 2);
 }
@@ -1140,21 +1401,21 @@ HWTEST_F(FsckRepairTest, Run_ForkFail_ReturnFail, TestSize.Level0)
 HWTEST_F(FsckRepairTest, Run_NormalExit_ReturnZero, TestSize.Level0)
 {
     g_forkReturn = 12345; g_waitpidReturn = 12345; g_waitpidStatus = 0;
-    char *argv[] = { (char *)"/system/bin/fsck.f2fs", NULL };
+    char *argv[] = { const_cast<char *>("/system/bin/fsck.f2fs"), nullptr };
     EXPECT_EQ(RunFsckWithAnimation(1, argv), 0);
 }
 
 HWTEST_F(FsckRepairTest, Run_AbnormalExit_ReturnFail, TestSize.Level0)
 {
     g_forkReturn = 12345; g_waitpidReturn = 12345; g_waitpidStatus = 0x7f;
-    char *argv[] = { (char *)"/system/bin/fsck.f2fs", NULL };
+    char *argv[] = { const_cast<char *>("/system/bin/fsck.f2fs"), nullptr };
     EXPECT_EQ(RunFsckWithAnimation(1, argv), -1);
 }
 
 HWTEST_F(FsckRepairTest, Run_FsckSignaled_ReturnFail, TestSize.Level0)
 {
     g_forkReturn = 12345; g_waitpidReturn = 12345; g_waitpidStatus = 9;
-    char *argv[] = { (char *)"/system/bin/fsck.f2fs", NULL };
+    char *argv[] = { const_cast<char *>("/system/bin/fsck.f2fs"), nullptr };
     EXPECT_EQ(RunFsckWithAnimation(1, argv), -1);
 }
 
@@ -1162,7 +1423,7 @@ HWTEST_F(FsckRepairTest, Run_WithFullFsck_ForksAnimation, TestSize.Level0)
 {
     g_forkReturn = 12345; g_waitpidReturn = 12345; g_waitpidStatus = 0; g_accessReturn = 0;
     QueueRead("FULL_FSCK started\n");
-    char *argv[] = { (char *)"/system/bin/fsck.f2fs", NULL };
+    char *argv[] = { const_cast<char *>("/system/bin/fsck.f2fs"), nullptr };
     RunFsckWithAnimation(1, argv);
     EXPECT_GE(g_forkCalls, 2);
 }
@@ -1171,7 +1432,7 @@ HWTEST_F(FsckRepairTest, Run_WithProgress_ForwardsToAnimation, TestSize.Level0)
 {
     g_forkReturn = 12345; g_waitpidReturn = 12345; g_waitpidStatus = 0; g_accessReturn = 0;
     QueueRead("FULL_FSCK started\n[FSCK] Check node 100 / 1000 (10.00%)\n[FSCK] Check node 500 / 1000 (50.00%)\n");
-    char *argv[] = { (char *)"/system/bin/fsck.f2fs", NULL };
+    char *argv[] = { const_cast<char *>("/system/bin/fsck.f2fs"), nullptr };
     RunFsckWithAnimation(1, argv);
     EXPECT_GE(g_writeCalls, 2);
 }
@@ -1180,7 +1441,7 @@ HWTEST_F(FsckRepairTest, Run_WithoutFullFsck_NoAnimation, TestSize.Level0)
 {
     g_forkReturn = 12345; g_waitpidReturn = 12345; g_waitpidStatus = 0;
     QueueRead("checking filesystem\n");
-    char *argv[] = { (char *)"/system/bin/fsck.f2fs", NULL };
+    char *argv[] = { const_cast<char *>("/system/bin/fsck.f2fs"), nullptr };
     RunFsckWithAnimation(1, argv);
     EXPECT_EQ(g_forkCalls, 1);
 }
@@ -1188,7 +1449,7 @@ HWTEST_F(FsckRepairTest, Run_WithoutFullFsck_NoAnimation, TestSize.Level0)
 HWTEST_F(FsckRepairTest, Run_EmptyOutput_NormalExit, TestSize.Level0)
 {
     g_forkReturn = 12345; g_waitpidReturn = 12345; g_waitpidStatus = 0;
-    char *argv[] = { (char *)"/system/bin/fsck.f2fs", NULL };
+    char *argv[] = { const_cast<char *>("/system/bin/fsck.f2fs"), nullptr };
     EXPECT_EQ(RunFsckWithAnimation(1, argv), 0);
     EXPECT_EQ(g_forkCalls, 1);
     EXPECT_EQ(g_killCalls, 0);
@@ -1198,7 +1459,7 @@ HWTEST_F(FsckRepairTest, Run_MultiLineFullFsckAndProgress, TestSize.Level0)
 {
     g_forkReturn = 12345; g_waitpidReturn = 12345; g_waitpidStatus = 0; g_accessReturn = 0;
     QueueRead("some log\nFULL_FSCK started\n[FSCK] Check node 100 / 1000 (10.00%)\n[FSCK] Check node 500 / 1000 (50.00%)\nend\n");
-    char *argv[] = { (char *)"/system/bin/fsck.f2fs", NULL };
+    char *argv[] = { const_cast<char *>("/system/bin/fsck.f2fs"), nullptr };
     RunFsckWithAnimation(1, argv);
     EXPECT_GE(g_forkCalls, 2);
     EXPECT_GE(g_writeCalls, 2);
@@ -1248,7 +1509,7 @@ HWTEST_F(FsckRepairTest, AddAnimGroup_GetgroupsCountFail_ReturnFail, TestSize.Le
 HWTEST_F(FsckRepairTest, AddAnimGroup_MallocFail_ReturnFail, TestSize.Level0)
 {
     UpdateMallocFunc([](size_t size) -> void * {
-        if (size == (size_t)(g_getgroupsCount + 1) * sizeof(gid_t)) {
+        if (size == static_cast<size_t>(g_getgroupsCount + 1) * sizeof(gid_t)) {
             return nullptr;
         }
         return __real_malloc(size);
@@ -1298,6 +1559,6 @@ HWTEST_F(FsckRepairTest, AddAnimGroup_ZeroGroups_ReturnOk, TestSize.Level0)
     g_getgroupsCount = 0;
     EXPECT_EQ(FsckAddAnimGroup("graphics"), 0);
     EXPECT_GE(g_setgroupsCalls, 1);
-    EXPECT_EQ(g_lastSetgroupsSize, (size_t)1);
+    EXPECT_EQ(g_lastSetgroupsSize, static_cast<size_t>(1));
 }
 }
