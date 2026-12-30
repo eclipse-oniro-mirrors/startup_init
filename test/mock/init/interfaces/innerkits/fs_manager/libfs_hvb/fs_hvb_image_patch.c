@@ -24,19 +24,19 @@ extern "C" {
 #endif
 #endif
 
-int QuickfixFsHvbGetImageCert(struct hvb_cert *cert, char *devName)
+int QuickfixFsHvbGetImageCert(struct hvb_cert *cert, char *devName, struct hvb_cert *srcCert)
 {
     BEGET_LOGW("virtual get image cert");
     return -1;
 }
 
-int QuickfixIsImagePatch(const char *partName, int mode)
+int QuickfixFsHvbFindPartition(HvbDeviceParam *devPara)
 {
     BEGET_LOGW("virtual is image patch mock");
-    if (partName == NULL) {
+    if (devPara == NULL) {
         return -1;
     }
-    if (strcmp(partName, MOCK_PATCH_NAME) == 0) {
+    if (strcmp(devPara->partName, MOCK_PATCH_NAME) == 0) {
         return 0;
     } else {
         return -1;
