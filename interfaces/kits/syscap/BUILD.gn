@@ -77,6 +77,12 @@ ohos_shared_library("boardinfo") {
     "ipc:ipc_single",
     "samgr:samgr_proxy",
   ]
+  # boardinfo.so is packaged only on products that include the
+  # hdf_drivers_interface_boardinfo part (currently PC-only). Products without
+  # this part do not package it. See device_info/BUILD.gn:92-99 for the same
+  # defined(global_parts_info.hdf_drivers_interface_boardinfo) check pattern.
+  install_enable = defined(global_parts_info) &&
+                    defined(global_parts_info.hdf_drivers_interface_boardinfo)
   innerapi_tags = [ "ndk" ]
   part_name = "init"
   subsystem_name = "startup"
