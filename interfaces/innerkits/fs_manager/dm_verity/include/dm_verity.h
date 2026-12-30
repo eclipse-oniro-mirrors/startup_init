@@ -29,6 +29,7 @@ extern "C" {
 int HvbDmVerityinit(const Fstab *fstab);
 int HvbDmVeritySetUp(FstabItem *fsItem);
 void HvbDmVerityFinal(void);
+bool HvbDmVerityIsEnable(void);
 
 #ifdef __cplusplus
 #if __cplusplus

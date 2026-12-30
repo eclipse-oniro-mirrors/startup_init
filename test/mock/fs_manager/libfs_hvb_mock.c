@@ -205,22 +205,32 @@ int __wrap_HookMgrExecute(HOOK_MGR *mgr, int stage, void *cookie, const HOOK_EXE
     return value == NULL ? -1 : strcpy_s(param->value, sizeof(param->value), value);
 }
 
-int __real_QuickfixIsImagePatch(const char *name, int mode);
-int __wrap_QuickfixIsImagePatch(const char *name, int mode)
+int __real_QuickfixFsHvbFindPartition(HvbDeviceParam *devPara);
+int __wrap_QuickfixFsHvbFindPartition(HvbDeviceParam *devPara)
 {
     const char *patch = getenv("HVB_QUICKFIX");
-    if (patch != NULL && name != NULL && strcmp(name, patch) == 0 && mode == QUICKFIX_COMPARE_SNAPSHOT_NAME) {
+    if (patch != NULL && devPara != NULL && strcmp(devPara->partName, patch) == 0) {
         return 0;
     }
-    return __real_QuickfixIsImagePatch(name, mode);
+    return __real_QuickfixFsHvbFindPartition(devPara);
 }
 
-int __real_QuickfixFsHvbGetImageCert(struct hvb_cert *cert, char *name);
-int __wrap_QuickfixFsHvbGetImageCert(struct hvb_cert *cert, char *name)
+int __real_QuickfixFsHvbGetImageCert(struct hvb_cert *cert, char *name, struct hvb_cert *srcCert);
+int __wrap_QuickfixFsHvbGetImageCert(struct hvb_cert *cert, char *name, struct hvb_cert *srcCert)
 {
     const char *value = getenv("HVB_QUICKFIX_CERT");
     if (value == NULL) {
-        return __real_QuickfixFsHvbGetImageCert(cert, name);
+        return __real_QuickfixFsHvbGetImageCert(cert, name, srcCert);
     }
     return strcmp(value, "Succeed") == 0 ? hvb_cert_parser(cert, NULL) : -1;
+}
+
+int __real_FsHvbGetCertByDeviceName(struct hvb_cert *cert, const char *devName);
+int __wrap_FsHvbGetCertByDeviceName(struct hvb_cert *cert, const char *devName)
+{
+    const char *value = getenv("HVB_QUICKFIX_GET_CERT_BY_DEVICE_NAME");
+    if (value == NULL) {
+        return __real_FsHvbGetCertByDeviceName(cert, devName);
+    }
+    return strcmp(value, "Succeed") == 0 ? 0 : -1;
 }

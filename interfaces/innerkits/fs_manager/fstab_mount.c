@@ -39,6 +39,7 @@
 #ifdef SUPPORT_HVB
 #include "fs_dm.h"
 #include "dm_verity.h"
+#include "fs_hvb.h"
 #endif
 #include "init_filesystems.h"
 #ifdef EROFS_OVERLAY
@@ -87,11 +88,15 @@ __attribute__((weak)) int NeedDoAllResize(const unsigned int fsManagerFlags)
     return RESIZE_NORMAL;
 }
 
-__attribute__((weak)) int InitQuickfix(const Fstab *fstab)
+#ifdef SUPPORT_HVB
+#ifdef SUPPORT_PATCH
+__attribute__((weak)) int InitQuickfix(const Fstab *fstab, struct hvb_cert *cert, bool isDmVerityEnable)
 {
     BEGET_LOGW("active virtual InitQuickfix");
     return 0;
 }
+#endif
+#endif
 
 __attribute__((weak)) char *GetExtraFsckOption(void)
 {
@@ -1338,7 +1343,7 @@ void FsAdjustPartitionNameBySlot(FstabItem *item)
     BEGET_LOGI("partition name with slot suffix: %s", item->deviceName);
 }
 
-static int CheckRequiredAndMount(FstabItem *item, bool required)
+int CheckRequiredAndMount(FstabItem *item, bool required)
 {
     int rc = 0;
     if (item == NULL) {
@@ -1383,6 +1388,21 @@ static int CheckRequiredAndMount(FstabItem *item, bool required)
     return rc;
 }
 
+#ifdef SUPPORT_HVB
+#ifdef SUPPORT_PATCH
+static int ProcessQuickfix(const Fstab *fstab)
+{
+    struct hvb_cert cert = {0};
+    bool ret = HvbDmVerityIsEnable();
+    if (ret && FsHvbGetCertByDeviceName(&cert, "patch") != 0) {
+        BEGET_LOGE("failed to get patch cert");
+        return -1;
+    }
+    return InitQuickfix(fstab, &cert, ret);
+}
+#endif
+#endif
+
 int MountAllWithFstab(const Fstab *fstab, bool required)
 {
     BEGET_CHECK(fstab != NULL, return -1);
@@ -1398,9 +1418,11 @@ int MountAllWithFstab(const Fstab *fstab, bool required)
             return rc;
         }
     }
+#ifdef SUPPORT_PATCH
+    int quickfixRet = ProcessQuickfix(fstab);
+    BEGET_LOGI("process quickfix ret = %d", quickfixRet);
 #endif
-    int imagePatchRet = InitQuickfix(fstab);
-    BEGET_LOGI("active image patch ret = %d", imagePatchRet);
+#endif
 
     for (item = fstab->head; item != NULL; item = item->next) {
         rc = CheckRequiredAndMount(item, required);

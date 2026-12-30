@@ -212,7 +212,15 @@ static int HvbGetSnapshotPath(const char *partition, char *out, size_t outLen)
 
 static int HvbGetImagePatchSnapshotPath(const char *partition, char *out, size_t outLen)
 {
-    if (QuickfixIsImagePatch(partition, QUICKFIX_COMPARE_SNAPSHOT_NAME) != 0) {
+    HvbDeviceParam devPara = {};
+    if (memcpy_s(devPara.partName, sizeof(devPara.partName), partition, strlen(partition)) != 0) {
+        BEGET_LOGE("error, failed to copy partition");
+        return -1;
+    }
+    devPara.reverse = 1;
+    devPara.len = (int)sizeof(devPara.value);
+
+    if (QuickfixFsHvbFindPartition(&devPara) != 0) {
         BEGET_LOGW("not quickfix scene");
         return -1;
     }

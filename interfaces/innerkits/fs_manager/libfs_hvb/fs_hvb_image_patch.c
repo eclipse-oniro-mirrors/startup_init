@@ -21,16 +21,26 @@ extern "C" {
 #endif
 #endif
 
-__attribute__((weak)) int QuickfixFsHvbGetImageCert(struct hvb_cert *cert, char *devName)
+__attribute__((weak)) int QuickfixFsHvbGetImageCert(struct hvb_cert *cert, char *devName, struct hvb_cert *srcCert)
 {
     BEGET_LOGW("virtual get image cert");
     return -1;
 }
 
-__attribute__((weak)) int QuickfixIsImagePatch(const char *partName, int mode)
+__attribute__((weak)) int QuickfixFsHvbFindPartition(HvbDeviceParam *devPara)
 {
     BEGET_LOGW("virtual is image patch");
     return -1;
+}
+
+__attribute__((weak)) void QuickfixFreeVerifyData(void)
+{
+}
+
+__attribute__((weak)) bool QuickfixIsSyncPatch(const char *partName)
+{
+    BEGET_LOGW("virtual is sync patch");
+    return false;
 }
 
 #ifdef __cplusplus
