@@ -169,4 +169,87 @@ HWTEST_F(LoopTimerUnitTest, Init_Timer_005, TestSize.Level0)
 
     printf("Init_Timer_005 %d end", g_maxCount);
 }
+
+static void TestCancelProcessingTimer(const TimerHandle timer, void *context)
+{
+    int *count = reinterpret_cast<int *>(context);
+    (*count)++;
+    CancelTimer(timer);
+}
+
+HWTEST_F(LoopTimerUnitTest, Init_Timer_InvalidStart_001, TestSize.Level0)
+{
+    LoopHandle loop = nullptr;
+    ASSERT_EQ(LE_CreateLoop(&loop), LE_SUCCESS);
+    TimerHandle timer = nullptr;
+    int count = 0;
+    ASSERT_EQ(LE_CreateTimer(loop, &timer, TestCancelProcessingTimer, &count), LE_SUCCESS);
+    EXPECT_EQ(LE_StartTimer(nullptr, timer, 0, 1), LE_INVALID_PARAM);
+    EXPECT_EQ(LE_StartTimer(loop, nullptr, 0, 1), LE_INVALID_PARAM);
+    EXPECT_EQ(GetMinTimeoutPeriod(reinterpret_cast<EventLoop *>(loop)), 0);
+    ASSERT_EQ(LE_StartTimer(loop, timer, 0, 0), LE_SUCCESS);
+    EXPECT_GT(GetMinTimeoutPeriod(reinterpret_cast<EventLoop *>(loop)), 0);
+    CheckTimeoutOfTimer(reinterpret_cast<EventLoop *>(loop), GetCurrentTimespec(0));
+    EXPECT_EQ(count, 1);
+    EXPECT_EQ(GetMinTimeoutPeriod(reinterpret_cast<EventLoop *>(loop)), 0);
+    LE_StopTimer(loop, nullptr);
+    LE_StopLoop(loop);
+    LE_CloseLoop(loop);
+}
+
+HWTEST_F(LoopTimerUnitTest, Init_Timer_CancelInCallback_001, TestSize.Level0)
+{
+    LoopHandle loop = nullptr;
+    ASSERT_EQ(LE_CreateLoop(&loop), LE_SUCCESS);
+    TimerHandle timer = nullptr;
+    int count = 0;
+    ASSERT_EQ(LE_CreateTimer(loop, &timer, TestCancelProcessingTimer, &count), LE_SUCCESS);
+    ASSERT_EQ(LE_StartTimer(loop, timer, 0, 3), LE_SUCCESS);
+    CheckTimeoutOfTimer(reinterpret_cast<EventLoop *>(loop), GetCurrentTimespec(0));
+    EXPECT_EQ(count, 1);
+    CheckTimeoutOfTimer(reinterpret_cast<EventLoop *>(loop), GetCurrentTimespec(0));
+    EXPECT_EQ(count, 1);
+    LE_StopLoop(loop);
+    LE_CloseLoop(loop);
+}
+
+HWTEST_F(LoopTimerUnitTest, Init_Timer_Order_001, TestSize.Level0)
+{
+    LoopHandle loop = nullptr;
+    ASSERT_EQ(LE_CreateLoop(&loop), LE_SUCCESS);
+    TimerHandle late = nullptr;
+    TimerHandle early = nullptr;
+    int count = 0;
+    ASSERT_EQ(LE_CreateTimer(loop, &late, TestCancelProcessingTimer, &count), LE_SUCCESS);
+    ASSERT_EQ(LE_CreateTimer(loop, &early, TestCancelProcessingTimer, &count), LE_SUCCESS);
+    ASSERT_EQ(LE_StartTimer(loop, late, 10000, 1), LE_SUCCESS);
+    ASSERT_EQ(LE_StartTimer(loop, early, 0, 1), LE_SUCCESS);
+    auto *eventLoop = reinterpret_cast<EventLoop *>(loop);
+    CheckTimeoutOfTimer(eventLoop, GetCurrentTimespec(0));
+    EXPECT_EQ(count, 1);
+    CheckTimeoutOfTimer(eventLoop, GetCurrentTimespec(20000));
+    EXPECT_EQ(count, 2);
+    LE_StopLoop(loop);
+    LE_CloseLoop(loop);
+}
+
+HWTEST_F(LoopTimerUnitTest, Init_Timer_SameTimeout_001, TestSize.Level0)
+{
+    LoopHandle loop = nullptr;
+    ASSERT_EQ(LE_CreateLoop(&loop), LE_SUCCESS);
+    int count = 0;
+    for (int index = 0; index < 10; index++) {
+        TimerHandle first = nullptr;
+        TimerHandle second = nullptr;
+        ASSERT_EQ(LE_CreateTimer(loop, &first, TestCancelProcessingTimer, &count), LE_SUCCESS);
+        ASSERT_EQ(LE_CreateTimer(loop, &second, TestCancelProcessingTimer, &count), LE_SUCCESS);
+        ASSERT_EQ(LE_StartTimer(loop, first, 0, 1), LE_SUCCESS);
+        ASSERT_EQ(LE_StartTimer(loop, second, 0, 1), LE_SUCCESS);
+        CheckTimeoutOfTimer(reinterpret_cast<EventLoop *>(loop), GetCurrentTimespec(20));
+        EXPECT_EQ(count, (index + 1) * 2);
+    }
+    LE_StopLoop(loop);
+    LE_CloseLoop(loop);
+}
+
 }

@@ -43,13 +43,113 @@ config("init_unittest_no_lchown_stub") {
 }
 
 
+ohos_shared_library("loopevent_callbacks") {
+  testonly = true
+  install_enable = false
+  output_name = "libloopevent_callbacks"
+  output_extension = "so"
+  sources = [ "loopevent/common/loopevent_test_callbacks.c" ]
+  include_dirs = [
+    "//base/startup/init/interfaces/innerkits/include",
+    "//base/startup/init/services/log",
+    "//base/startup/init/services/loopevent/include",
+    "//base/startup/init/services/loopevent/loop",
+    "//base/startup/init/services/loopevent/task",
+    "//base/startup/init/services/loopevent/utils",
+  ]
+  external_deps = [ "bounds_checking_function:libsec_shared" ]
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+  part_name = "init"
+  subsystem_name = "startup"
+}
+
+ohos_unittest("loopevent_product_unittest") {
+  module_out_path = "init/init"
+  resource_config_file = "loopevent/resource/ohos_test.xml"
+  sources = [
+    "//base/startup/init/services/log/init_commlog.c",
+    "//base/startup/init/services/utils/init_hashmap.c",
+    "//base/startup/init/test/mock/libs/src/func_wrapper.cpp",
+    "loopevent/loopevent_unittest.cpp",
+    "loopevent/loopevent_epoll_unittest.cpp",
+    "loopevent/loopevent_shared_callback_unittest.cpp",
+    "loopevent/loopidle_unittest.cpp",
+    "loopevent/looptimer_unittest.cpp",
+    "loopevent/mock/loopevent_socket_test_wrapper.c",
+    "loopevent/mock/loopevent_async_test_wrapper.c",
+    "loopevent/mock/loopevent_task_test_wrapper.c",
+  ]
+  cflags = [
+    "-fno-builtin-malloc",
+  ]
+  cflags_cc = [
+    "-DLOOPEVENT_PRODUCT_TEST",
+    "-DSTARTUP_INIT_TEST",
+    "-DLoopEventUnittest=LoopProductUnitTest",
+    "-DLoopEpollUnitTest=LoopProductEpollUnitTest",
+    "-DLoopSharedCallbackTest=LoopProductSharedCallbackTest",
+    "-DLoopIdleUnitTest=LoopProductIdleUnitTest",
+    "-DLoopTimerUnitTest=LoopProductTimerUnitTest",
+  ]
+  defines = [ "_GNU_SOURCE" ]
+  ldflags = [
+    "-Wl,--wrap=fcntl",
+    "-Wl,--wrap=malloc",
+    "-Wl,--wrap=calloc",
+    "-Wl,--wrap=write",
+    "-Wl,--wrap=memcpy_s",
+    "-Wl,--wrap=memset_s",
+    "-Wl,--wrap=strcpy_s",
+    "-Wl,--wrap=socket",
+    "-Wl,--wrap=setsockopt",
+    "-Wl,--wrap=listen",
+    "-Wl,--wrap=eventfd",
+    "-Wl,--wrap=epoll_create",
+    "-Wl,--wrap=getpid",
+    "-Wl,--wrap=signalfd",
+    "-Wl,--wrap=chmod",
+  ]
+  include_dirs = [
+    "//base/startup/init/interfaces/innerkits/include",
+    "//base/startup/init/interfaces/innerkits/include/param",
+    "//base/startup/init/services/log",
+    "//base/startup/init/services/param/include",
+    "//base/startup/init/services/param/base",
+    "//base/startup/init/services/param/linux",
+    "//base/startup/init/services/loopevent/include",
+    "//base/startup/init/services/loopevent/loop",
+    "//base/startup/init/services/loopevent/task",
+    "//base/startup/init/services/loopevent/socket",
+    "//base/startup/init/services/loopevent/signal",
+    "//base/startup/init/services/loopevent/idle",
+    "//base/startup/init/services/loopevent/timer",
+    "//base/startup/init/services/loopevent/utils",
+    "//base/startup/init/test/mock/libs/include",
+  ]
+  deps = [
+    ":loopevent_callbacks",
+    "//base/startup/init/services/loopevent:loopevent",
+    "//base/startup/init/services/log:agent_log",
+    "//base/startup/init/services/utils:libinit_utils",
+  ]
+  external_deps = [ "bounds_checking_function:libsec_shared" ]
+  part_name = "init"
+  subsystem_name = "startup"
+}
+
 ohos_unittest("init_unittest") {
+  data_deps = [ ":loopevent_product_unittest" ]
   sanitize = {
     cfi = true
     cfi_cross_dso = true
     debug = false
     blocklist = "./init_unittest_blocklist.txt"
   }
+  cflags = [ "-fno-builtin-malloc" ]
   ldflags = [
       "-Wl,--wrap=fork",
       "-Wl,--wrap=getenv",
@@ -62,6 +162,17 @@ ohos_unittest("init_unittest") {
       "-Wl,--wrap=open",
       "-Wl,--wrap=close",
       "-Wl,--wrap=ioctl",
+      "-Wl,--wrap=malloc",
+      "-Wl,--wrap=socket",
+      "-Wl,--wrap=setsockopt",
+      "-Wl,--wrap=listen",
+      "-Wl,--wrap=eventfd",
+      "-Wl,--wrap=epoll_create",
+      "-Wl,--wrap=getpid",
+      "-Wl,--wrap=signalfd",
+      "-Wl,--wrap=chmod",
+      "-Wl,--wrap=memset_s",
+      "-Wl,--wrap=write",
       "-Wl,--wrap=calloc",
       "-Wl,--wrap=strdup",
       "-Wl,--wrap=SystemSetParameter",
@@ -113,6 +224,7 @@ ohos_unittest("init_unittest") {
     ]
   }
   module_out_path = "init/init"
+  resource_config_file = "loopevent/resource/ohos_test.xml"
   sources = [
     "//base/startup/init/device_info/device_info.cpp",
     "//base/startup/init/device_info/device_info_service.cpp",
@@ -174,10 +286,10 @@ ohos_unittest("init_unittest") {
     "//base/startup/init/services/loopevent/loop/le_epoll.c",
     "//base/startup/init/services/loopevent/loop/le_loop.c",
     "//base/startup/init/services/loopevent/signal/le_signal.c",
-    "//base/startup/init/services/loopevent/socket/le_socket.c",
-    "//base/startup/init/services/loopevent/task/le_asynctask.c",
+    "loopevent/mock/loopevent_socket_test_wrapper.c",
+    "loopevent/mock/loopevent_async_test_wrapper.c",
     "//base/startup/init/services/loopevent/task/le_streamtask.c",
-    "//base/startup/init/services/loopevent/task/le_task.c",
+    "loopevent/mock/loopevent_task_test_wrapper.c",
     "//base/startup/init/services/loopevent/task/le_watchtask.c",
     "//base/startup/init/services/loopevent/timer/le_timer.c",
     "//base/startup/init/services/loopevent/utils/le_utils.c",
@@ -225,7 +337,10 @@ ohos_unittest("init_unittest") {
     "//base/startup/init/ueventd/ueventd_socket.c",
   ]
 
-  deps = [ "//base/startup/init/interfaces/innerkits:deviceinfo_stub" ]
+  deps = [
+    "//base/startup/init/interfaces/innerkits:deviceinfo_stub",
+    ":loopevent_callbacks",
+  ]
 
   if (defined(build_selinux) && build_selinux) {
     sources += [ "//base/startup/init/services/param/adapter/param_selinux.c" ]
@@ -328,6 +443,8 @@ ohos_unittest("init_unittest") {
     "init/utils_unittest.cpp",
     "innerkits/innerkits_unittest.cpp",
     "loopevent/loopevent_unittest.cpp",
+    "loopevent/loopevent_epoll_unittest.cpp",
+    "loopevent/loopevent_shared_callback_unittest.cpp",
     "loopevent/loopserver_unittest.cpp",
     "loopevent/loopsignal_unittest.cpp",
     "loopevent/looptimer_unittest.cpp",
