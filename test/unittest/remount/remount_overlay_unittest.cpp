@@ -364,6 +364,29 @@ HWTEST_F(RemountOverlayUnitTest, Init_RootOverlaySetup_002_mkdirSuccMountFail, T
     EXPECT_EQ(RootOverlaySetup(), -1);
 }
 
+HWTEST_F(RemountOverlayUnitTest, Init_RootOverlaySetup_003_success, TestSize.Level1)
+{
+    RemountSetStubResult(STUB_MKDIR, 1);
+    RemountSetStubResult(STUB_MOUNT, 0);
+    RemountSetStubResult(STUB_ACCESS, 0);
+    EXPECT_EQ(RootOverlaySetup(), 0);
+}
+
+HWTEST_F(RemountOverlayUnitTest, Init_DoSystemRemount_001_isExt4OverlaySucc, TestSize.Level1)
+{
+    struct mntent mentry;
+    char fsname[] = "/dev/block/dm-0";
+    char mntDir[] = "/";
+    char mntType[] = "erofs";
+    mentry.mnt_fsname = fsname;
+    mentry.mnt_dir = mntDir;
+    mentry.mnt_type = mntType;
+    RemountSetStubResult(STUB_CHECK_IS_EXT4, 1);
+    RemountSetStubResult(STUB_MKDIR, 1);
+    RemountSetStubResult(STUB_MOUNT, 0);
+    EXPECT_EQ(DoSystemRemount(&mentry), true);
+}
+
 HWTEST_F(RemountOverlayUnitTest, Init_DoSystemRemount_002_formatFail, TestSize.Level1)
 {
     struct mntent mentry;
@@ -667,12 +690,26 @@ HWTEST_F(RemountOverlayUnitTest, Init_CheckIsExt4_real_001_fail, TestSize.Level0
     EXPECT_EQ(ret, false);
 }
 
+HWTEST_F(RemountOverlayUnitTest, Init_MkdirExt4OverlayDirs_001, TestSize.Level0)
+{
+    RemountSetStubResult(STUB_MKDIR, 1);
+    int ret = MkdirExt4OverlayDirs("/vendor");
+    EXPECT_EQ(ret, 0);
+}
+
 HWTEST_F(RemountOverlayUnitTest, Init_MkdirExt4OverlayDirs_002_mkdirFail, TestSize.Level1)
 {
     RemountSetStubResult(STUB_MKDIR, -1);
     int ret = MkdirExt4OverlayDirs("/vendor");
     EXPECT_NE(ret, 0);
     RemountSetStubResult(STUB_MKDIR, 0);
+}
+
+HWTEST_F(RemountOverlayUnitTest, Init_MkdirExt4UpperWorkDirs_001, TestSize.Level0)
+{
+    RemountSetStubResult(STUB_MKDIR, 1);
+    int ret = MkdirExt4UpperWorkDirs("/vendor");
+    EXPECT_EQ(ret, 0);
 }
 
 HWTEST_F(RemountOverlayUnitTest, Init_MkdirExt4UpperWorkDirs_002_mkdirFail, TestSize.Level1)
@@ -834,6 +871,19 @@ HWTEST_F(RemountOverlayUnitTest, Init_RemountOverlay_001_notActive, TestSize.Lev
     int ret = RemountOverlay();
     EXPECT_EQ(ret, 0);
     RemountSetStubResult(STUB_IS_DM_MERGE_OVERLAY_ACTIVE, 0);
+}
+
+HWTEST_F(RemountOverlayUnitTest, Init_RemountOverlay_002_overlayFail, TestSize.Level1)
+{
+    RemountSetStubResult(STUB_IS_DM_MERGE_OVERLAY_ACTIVE, 0);
+    RemountSetStubResult(STUB_MOUNT, -1);
+    RemountSetStubResult(STUB_ACCESS, -1);
+    RemountSetStubResult(STUB_LSTAT, 1);
+    int ret = RemountOverlay();
+    EXPECT_EQ(ret, -1);
+    RemountSetStubResult(STUB_MOUNT, 0);
+    RemountSetStubResult(STUB_ACCESS, 0);
+    RemountSetStubResult(STUB_LSTAT, 0);
 }
 
 HWTEST_F(RemountOverlayUnitTest, Init_GetFsSize_001_fail, TestSize.Level0)

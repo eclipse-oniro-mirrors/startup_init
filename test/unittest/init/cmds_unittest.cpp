@@ -19,6 +19,7 @@
 #include <cstdio>
 #include <csignal>
 #include <cstring>
+#include <ctime>
 #include <algorithm>
 #include <string>
 #include <vector>
@@ -622,6 +623,9 @@ public:
         UpdateOpenFunc(nullptr);
         UpdateIoctlFunc(nullptr);
         UpdateCloseFunc(nullptr);
+        UpdateForkFunc(nullptr);
+        UpdateWaitpidFunc(nullptr);
+        TestSetKillStubHook(nullptr);
         ResetDoMkDirMocks();
         CleanupMkdirTestPaths();
     }
@@ -2098,4 +2102,65 @@ HWTEST_F(CmdsUnitTest, WaitPidTimeout_InvalidPid, TestSize.Level1)
     EXPECT_EQ(status, -1);
 }
 
+// Branch 3: waitpid never reports the child (child "hangs") -> poll loop exhausts ->
+// kill(SIGKILL) -> blocking reap -> returns -1. Fully faked: no real child process,
+// so the result never depends on scheduling or wall-clock timing.
+// Note: init_unittest compiles production code with -Dkill=KillStub, so kill() is
+// intercepted by KillStub (not __wrap_kill); observe it through TestSetKillStubHook.
+static pid_t g_waitpidFakePid = 0;
+static int g_waitpidPollCalls = 0;
+static int g_waitpidReapCalls = 0;
+static int g_killStubCalls = 0;
+
+static pid_t WaitPidTimeoutForkFake(void)
+{
+    return g_waitpidFakePid;
+}
+
+static pid_t WaitPidTimeoutWaitpidFake(pid_t pid, int *status, int options)
+{
+    (void)status;
+    if (options & WNOHANG) {
+        g_waitpidPollCalls++;   // "child still running"
+        return 0;
+    }
+    g_waitpidReapCalls++;       // blocking reap after SIGKILL: report the child gone
+    return pid;
+}
+
+static int WaitPidTimeoutKillStubHook(pid_t pid, int signal)
+{
+    (void)pid;
+    (void)signal;
+    g_killStubCalls++;
+    return 0;
+}
+
+HWTEST_F(CmdsUnitTest, WaitPidTimeout_TimeoutKill, TestSize.Level1)
+{
+    constexpr int testKillTimeoutMs = 100; // WAIT_POLL_INTERVAL_MS = 10 -> exactly 10 polls
+    constexpr int expectedPolls = testKillTimeoutMs / 10;
+    g_waitpidFakePid = 53001;
+    g_waitpidPollCalls = 0;
+    g_waitpidReapCalls = 0;
+    g_killStubCalls = 0;
+    UpdateForkFunc(WaitPidTimeoutForkFake);
+    UpdateWaitpidFunc(WaitPidTimeoutWaitpidFake);
+    TestSetKillStubHook(WaitPidTimeoutKillStubHook);
+
+    pid_t pid = fork();
+    EXPECT_EQ(pid, g_waitpidFakePid);
+    if (pid == 0) {
+        _exit(0); // defensive: never let a real child (if the fake failed) run the test body
+    }
+    int status = WaitPidTimeout(g_waitpidFakePid, testKillTimeoutMs);
+    EXPECT_EQ(status, -1);
+    EXPECT_EQ(g_waitpidPollCalls, expectedPolls); // poll loop ran to exhaustion
+    EXPECT_EQ(g_killStubCalls, 1);                 // SIGKILL issued exactly once
+    EXPECT_EQ(g_waitpidReapCalls, 1);              // blocking reap performed once
+
+    UpdateForkFunc(nullptr);
+    UpdateWaitpidFunc(nullptr);
+    TestSetKillStubHook(nullptr);
+}
 } // namespace init_ut

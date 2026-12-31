@@ -129,7 +129,13 @@ public:
 
     static void TearDownTestCase(void) {};
     void SetUp() {};
-    void TearDown() {};
+    void TearDown()
+    {
+        // Safety net: fork/waitpid fakes are set inside cases between ASSERTs;
+        // a failed ASSERT would otherwise leak them to every later fixture.
+        UpdateForkFunc(nullptr);
+        UpdateWaitpidFunc(nullptr);
+    };
 };
 
 HWTEST_F(ServiceUnitTest, case01, TestSize.Level1)
