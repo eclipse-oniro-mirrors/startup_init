@@ -33,7 +33,7 @@ static bool IsComplete()
     }
     char enable[8] = {0};
     int ret = GetParameter("bootevent.boot.completed", "", enable, sizeof(enable));
-    if (ret != 0) {
+    if (ret < 0) {
         INIT_LOGE("Failed to get param value");
         return false;
     }

@@ -181,6 +181,14 @@ static int CreateDeviceNode(const struct Uevent *uevent, const char *deviceNode,
         INIT_LOGE("Invalid device file");
         return rc;
     }
+    if (strncmp(deviceNode, "/dev/", strlen("/dev/")) != 0) {
+        INIT_LOGE("Device path is not valid, should be starts with /dev/");
+        return rc;
+    }
+    if (strstr(deviceNode, "..") != NULL) {
+        INIT_LOGE("Device path contains path traversal sequence");
+        return rc;
+    }
 
     char deviceNodeBuffer[DEVICE_FILE_SIZE] = {};
     if (strncpy_s(deviceNodeBuffer, DEVICE_FILE_SIZE - 1, deviceNode, strlen(deviceNode)) != EOK) {
@@ -558,6 +566,10 @@ void HandleOtherDeviceEvent(const struct Uevent *uevent)
     // otherwise, create deviceNode with bus number and device number.
     if (STRINGEQUAL(uevent->subsystem, "usb")) {
         if (uevent->deviceName != NULL) {
+            if (strstr(uevent->deviceName, "..") != NULL) {
+                INIT_LOGE("Invalid usb device name %s", uevent->deviceName);
+                return;
+            }
             if (snprintf_s(deviceNode, DEVICE_FILE_SIZE, DEVICE_FILE_SIZE - 1, "/dev/%s", uevent->deviceName) == -1) {
                 INIT_LOGE("Make device file for device [%d : %d]", uevent->major, uevent->minor);
                 return;

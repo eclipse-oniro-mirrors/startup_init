@@ -182,8 +182,11 @@ int32_t WatcherManagerKits::AddWatcher(const std::string &keyPrefix, ParameterCh
             int ret = watcher->AddParameterListener(callback, context);
             WATCHER_CHECK_DUMPE(ret == 0, return ret, "Failed to add callback for %s", keyPrefix.c_str());
             ret = watcherManager->RefreshWatcher(keyPrefix, remoteWatcherId);
-            WATCHER_CHECK(ret == 0, return -1,
-                "Failed to refresh watcher for %s %d", keyPrefix.c_str(), remoteWatcherId);
+            if (ret != 0) {
+                watcher->DelParameterListener(callback, context);
+                WATCHER_LOGE("Failed to refresh watcher for %s %d", keyPrefix.c_str(), remoteWatcherId);
+                return -1;
+            }
         }
     }
     WATCHER_DUMPI("Add watcher keyPrefix %s remoteWatcherId %u success", keyPrefix.c_str(), remoteWatcherId);
@@ -218,8 +221,11 @@ int32_t WatcherManagerKits::AddWatcherInImage(const std::string &keyPrefix, Para
             int ret = watcher->AddParameterListener(callback, context);
             WATCHER_CHECK_DUMPE(ret == 0, return ret, "Failed to add callback for %s", keyPrefix.c_str());
             ret = watcherManager->RefreshWatcher(keyPrefix, remoteWatcherId);
-            WATCHER_CHECK(ret == 0, return -1,
-                "Failed to refresh watcher for %s %d", keyPrefix.c_str(), remoteWatcherId);
+            if (ret != 0) {
+                watcher->DelParameterListener(callback, context);
+                WATCHER_LOGE("Failed to refresh watcher for %s %d", keyPrefix.c_str(), remoteWatcherId);
+                return -1;
+            }
         }
     }
     WATCHER_DUMPI("Add watcher keyPrefix %s remoteWatcherId %u success", keyPrefix.c_str(), remoteWatcherId);

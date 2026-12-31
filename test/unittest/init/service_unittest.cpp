@@ -17,6 +17,7 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <unistd.h>
+#include <sched.h>
 #include <cstdarg>
 #include <cstdlib>
 #include <cstring>
@@ -111,6 +112,9 @@ extern "C" {
 }
 
 namespace init_ut {
+namespace {
+    constexpr int UT_CPU_PROBE_COUNT = 8;
+}
 class ServiceUnitTest : public testing::Test {
 public:
     static void SetUpTestCase(void)
@@ -2057,6 +2061,94 @@ HWTEST_F(PanicOnCriticalExitTest, Panic_FormatFailed_ExecutorNotCalled, TestSize
     ServiceReap(service);
 
     EXPECT_EQ(g_panicExecCount, 0);
+}
+
+HWTEST_F(ServiceUnitTest, TestCpuArgsInvalidElement, TestSize.Level1)
+{
+    const char *jsonStr = "{\"services\":{\"name\":\"test_cpu_invalid\",\"path\":[\"/data/init_ut/test_service\"],"
+        "\"uid\":\"system\",\"gid\":[\"system\"],\"cpucore\":[\"not_a_number\"]}}";
+    cJSON *jobItem = cJSON_Parse(jsonStr);
+    ASSERT_NE(jobItem, nullptr);
+    cJSON *serviceItem = cJSON_GetObjectItem(jobItem, "services");
+    ASSERT_NE(serviceItem, nullptr);
+    Service *service = AddService("test_cpu_invalid");
+    ASSERT_NE(service, nullptr);
+    int ret = ParseOneService(serviceItem, service);
+    EXPECT_EQ(ret, 0);
+    ASSERT_NE(service->cpuSet, nullptr);
+    for (int i = 0; i < UT_CPU_PROBE_COUNT; i++) {
+        EXPECT_FALSE(CPU_ISSET(i, service->cpuSet));
+    }
+    ReleaseService(service);
+    cJSON_Delete(jobItem);
+}
+
+HWTEST_F(ServiceUnitTest, TestCpuArgsValueOutOfRange, TestSize.Level1)
+{
+    const char *jsonStr = "{\"services\":{\"name\":\"test_cpu_range\",\"path\":[\"/data/init_ut/test_service\"],"
+        "\"uid\":\"system\",\"gid\":[\"system\"],\"cpucore\":[-1, 999999, 1, 1]}}";
+    cJSON *jobItem = cJSON_Parse(jsonStr);
+    ASSERT_NE(jobItem, nullptr);
+    cJSON *serviceItem = cJSON_GetObjectItem(jobItem, "services");
+    ASSERT_NE(serviceItem, nullptr);
+    Service *service = AddService("test_cpu_range");
+    ASSERT_NE(service, nullptr);
+    int ret = ParseOneService(serviceItem, service);
+    EXPECT_EQ(ret, 0);
+    ASSERT_NE(service->cpuSet, nullptr);
+    EXPECT_TRUE(CPU_ISSET(1, service->cpuSet));
+    EXPECT_FALSE(CPU_ISSET(0, service->cpuSet));
+    EXPECT_FALSE(CPU_ISSET(2, service->cpuSet));
+    ReleaseService(service);
+    cJSON_Delete(jobItem);
+}
+
+HWTEST_F(ServiceUnitTest, TestCpuArgsEmptyArray, TestSize.Level1)
+{
+    const char *jsonStr = "{\"services\":{\"name\":\"test_cpu_empty\",\"path\":[\"/data/init_ut/test_service\"],"
+        "\"uid\":\"system\",\"gid\":[\"system\"],\"cpucore\":[]}}";
+    cJSON *jobItem = cJSON_Parse(jsonStr);
+    ASSERT_NE(jobItem, nullptr);
+    cJSON *serviceItem = cJSON_GetObjectItem(jobItem, "services");
+    ASSERT_NE(serviceItem, nullptr);
+    Service *service = AddService("test_cpu_empty");
+    ASSERT_NE(service, nullptr);
+    int ret = ParseOneService(serviceItem, service);
+    EXPECT_EQ(ret, 0);
+    EXPECT_EQ(service->cpuSet, nullptr);
+    ReleaseService(service);
+    cJSON_Delete(jobItem);
+}
+
+HWTEST_F(ServiceUnitTest, TestCpuArgsReparseReusesCpuSet, TestSize.Level1)
+{
+    const char *jsonStr1 = "{\"services\":{\"name\":\"test_cpu_reparse\",\"path\":[\"/data/init_ut/test_service\"],"
+        "\"uid\":\"system\",\"gid\":[\"system\"],\"cpucore\":[1]}}";
+    const char *jsonStr2 = "{\"services\":{\"name\":\"test_cpu_reparse\",\"path\":[\"/data/init_ut/test_service\"],"
+        "\"uid\":\"system\",\"gid\":[\"system\"],\"cpucore\":[0]}}";
+    Service *service = AddService("test_cpu_reparse");
+    ASSERT_NE(service, nullptr);
+    cJSON *jobItem = cJSON_Parse(jsonStr1);
+    ASSERT_NE(jobItem, nullptr);
+    cJSON *serviceItem = cJSON_GetObjectItem(jobItem, "services");
+    ASSERT_NE(serviceItem, nullptr);
+    int ret = ParseOneService(serviceItem, service);
+    EXPECT_EQ(ret, 0);
+    ASSERT_NE(service->cpuSet, nullptr);
+    EXPECT_TRUE(CPU_ISSET(1, service->cpuSet));
+    cJSON_Delete(jobItem);
+
+    jobItem = cJSON_Parse(jsonStr2);
+    ASSERT_NE(jobItem, nullptr);
+    serviceItem = cJSON_GetObjectItem(jobItem, "services");
+    ASSERT_NE(serviceItem, nullptr);
+    ret = ParseOneService(serviceItem, service);
+    EXPECT_EQ(ret, 0);
+    ASSERT_NE(service->cpuSet, nullptr);
+    EXPECT_FALSE(CPU_ISSET(1, service->cpuSet));
+    EXPECT_TRUE(CPU_ISSET(0, service->cpuSet));
+    ReleaseService(service);
+    cJSON_Delete(jobItem);
 }
 
 } // namespace init_ut

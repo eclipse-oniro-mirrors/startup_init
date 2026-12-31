@@ -78,6 +78,11 @@ int __real_close(int fd);
 typedef int (*CloseFunc)(int fd);
 void UpdateCloseFunc(CloseFunc func);
 
+// for wrapper recv;
+ssize_t RealRecv(int fd, void *buf, size_t len, int flags) __asm__("__real_recv");
+typedef ssize_t (*RecvFunc)(int fd, void *buf, size_t len, int flags);
+void UpdateRecvFunc(RecvFunc func);
+
 // for wrapper strcpy_s;
 int __real_strcpy_s(char *dest, size_t destMax, const char *src);
 typedef int (*StrcpySFunc)(char *dest, size_t destMax, const char *src);

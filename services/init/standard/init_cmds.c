@@ -863,14 +863,15 @@ static bool DoUmountOtherNsData()
     if (ret == 0) {
         INIT_LOGE("Enter chipset sandbox success");
         ret = umount("/data");
+        int umountErrno = errno;
         if (EnterDefaultNamespace() < 0) {
             INIT_LOGE("failed restore default namespace");
         }
-        if (ret == 0 || errno == EINVAL) {
+        if (ret == 0 || umountErrno == EINVAL) {
             INIT_LOGI("umount chipset ns data success");
             WriteInfoToFile("umount chipset ns data success\n");
         } else {
-            INIT_LOGE("Umount data in chipset ns failed, err is %d", errno);
+            INIT_LOGE("Umount data in chipset ns failed, err is %d", umountErrno);
             nsDataRelease = false;
             WriteInfoToFile("umount chipset ns data failed, dump system ns info\n");
         }

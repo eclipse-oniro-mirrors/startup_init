@@ -700,17 +700,17 @@ void WatcherManager::Clear(void)
     if (remoteWatchers_ != nullptr) {
         remoteWatchers_->TraversalNodeSafe([](ParamWatcherListPtr list, WatcherNodePtr node, uint32_t index) {
             list->RemoveNode(node);
-            auto group = ConvertTo<WatcherGroup>(node);
-            WATCHER_LOGV("Delete watcher group %u", group->GetGroupId());
-            delete group;
+            auto remoteWatcher = ConvertTo<RemoteWatcher>(node);
+            WATCHER_LOGV("Delete remote watcher %u", remoteWatcher->GetRemoteWatcherId());
+            delete remoteWatcher;
         });
     }
     if (watcherGroups_ != nullptr) {
         watcherGroups_->TraversalNodeSafe([](ParamWatcherListPtr list, WatcherNodePtr node, uint32_t index) {
             list->RemoveNode(node);
-            auto remoteWatcher = ConvertTo<RemoteWatcher>(node);
-            WATCHER_LOGV("Delete remote watcher %u", remoteWatcher->GetRemoteWatcherId());
-            delete remoteWatcher;
+            auto group = ConvertTo<WatcherGroup>(node);
+            WATCHER_LOGV("Delete watcher group %u", group->GetGroupId());
+            delete group;
         });
     }
     delete remoteWatchers_;

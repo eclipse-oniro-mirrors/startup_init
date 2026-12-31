@@ -14,6 +14,8 @@
  */
 
 #include <sys/statvfs.h>
+#include <cerrno>
+
 #include "init_cmds.h"
 #include "init_reboot.h"
 #include "init_param.h"
@@ -194,5 +196,34 @@ HWTEST_F(InitRebootUnitTest, TestRebootAddon, TestSize.Level1)
 {
     int ret = RebootAddon(nullptr, 0, nullptr);
     EXPECT_EQ(ret, 1);
+}
+
+HWTEST_F(InitRebootUnitTest, TestAddRebootCmdLimitExceed, TestSize.Level1)
+{
+    constexpr int utParamCmdMax = 100;
+    constexpr int utRetrySlack = 8;
+    constexpr int utCmdNameLen = 32;
+    auto rebootCallback = [](int id, const char *name, int argc, const char **argv) -> int {
+        return 0;
+    };
+    char cmd[utCmdNameLen] = {0};
+    int added = 0;
+    int rejected = 0;
+    for (int i = 0; i < utParamCmdMax + utRetrySlack; i++) {
+        errno_t ret = snprintf_s(cmd, sizeof(cmd), sizeof(cmd) - 1, "ut_reboot_limit_%d", i);
+        if (ret <= 0) {
+            continue;
+        }
+        int result = AddRebootCmdExecutor(cmd, rebootCallback);
+        if (result == 0) {
+            added++;
+        } else if (result == -1) {
+            rejected++;
+        }
+    }
+    EXPECT_GT(rejected, 0);
+    EXPECT_LE(added, utParamCmdMax);
+    int ret = AddRebootCmdExecutor("ut_reboot_limit_0", rebootCallback);
+    EXPECT_EQ(ret, EEXIST);
 }
 } // namespace init_ut

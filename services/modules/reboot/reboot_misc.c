@@ -64,7 +64,10 @@ static int RBMiscReadUpdaterMessage(const char *path, struct RBMiscUpdateMessage
     if (fp != NULL) {
         size_t readLen = fread(boot, 1, sizeof(struct RBMiscUpdateMessage), fp);
         (void)fclose(fp);
-        BEGET_ERROR_CHECK(readLen > 0, ret = -1, "Failed to read misc for reboot");
+        if (readLen != sizeof(struct RBMiscUpdateMessage)) {
+            BEGET_LOGE("Failed to read misc for reboot");
+            return -1;
+        }
         ret = 0;
     }
     return ret;
@@ -75,9 +78,10 @@ int GetRebootReasonFromMisc(char *reason, size_t size)
     char miscFile[PATH_MAX] = {0};
     int ret = GetBlockDevicePath("/misc", miscFile, PATH_MAX);
     BEGET_ERROR_CHECK(ret == 0, return -1, "Failed to get misc path");
-    struct RBMiscUpdateMessage msg;
+    struct RBMiscUpdateMessage msg = {0};
     ret = RBMiscReadUpdaterMessage(miscFile, &msg);
     BEGET_ERROR_CHECK(ret == 0, return -1, "Failed to get misc info");
+    msg.command[MAX_COMMAND_SIZE - 1] = '\0';
     return strcpy_s(reason, size, msg.command);
 }
 
@@ -89,7 +93,7 @@ int UpdateMiscMessage(const char *valueData, const char *cmd, const char *cmdExt
     BEGET_ERROR_CHECK(ret == 0, return 0, "Failed to get misc path for %s.", valueData);
 
     // "updater" or "updater:"
-    struct RBMiscUpdateMessage msg;
+    struct RBMiscUpdateMessage msg = {0};
     ret = RBMiscReadUpdaterMessage(miscFile, &msg);
     BEGET_ERROR_CHECK(ret == 0, return -1, "Failed to get misc info for %s.", cmd);
 

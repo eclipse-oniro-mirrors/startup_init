@@ -749,4 +749,64 @@ HWTEST_F(ParamServiceUnitTest, Init_TestParamServiceRestart_001, TestSize.Level1
     EXPECT_EQ(ret, 0);
     ParamServiceStop();
 }
+
+#ifndef OHOS_LITE
+HWTEST_F(ParamServiceUnitTest, Init_TestMiscShortReadRejected_001, TestSize.Level1)
+{
+    const char *miscPath = STARTUP_INIT_UT_PATH "/misc_short_read";
+    char fullBuf[MISC_UPDATE_MESSAGE_SIZE] = {0};
+    errno_t ret = strcpy_s(fullBuf, sizeof(fullBuf), "boot_normal");
+    ASSERT_EQ(ret, EOK);
+    FILE *miscFp = fopen(miscPath, "wb");
+    ASSERT_NE(miscFp, nullptr);
+    ASSERT_EQ(fwrite(fullBuf, 1, sizeof(fullBuf), miscFp), sizeof(fullBuf));
+    (void)fclose(miscFp);
+    std::string cmdLine = "bootgroup=device.boot.group earlycon=uart8250,mmio32,0xfe660000 "
+        "root=PARTUUID=614e0000-0000 rw rootwait rootfstype=ext4 console=ttyFIQ0 hardware=rk3568 "
+        "ohos.required_mount.system="
+        "/dev/block/platform/fe310000.sdhci/by-name/system@/usr@ext4@ro,barrier=1@wait,required "
+        "ohos.required_mount.misc=";
+    cmdLine += miscPath;
+    cmdLine += "@/misc@none@none@wait,required ";
+    CreateTestFile(BOOT_CMD_LINE, cmdLine.c_str());
+    char reason[MISC_COMMAND_SIZE] = {0};
+    int readRet = GetRebootReasonFromMisc(reason, sizeof(reason));
+    ASSERT_EQ(readRet, 0);
+    ASSERT_STREQ(reason, "boot_normal");
+
+    char shortBuf[MISC_UPDATE_MESSAGE_SIZE / 8] = {0};
+    ret = strcpy_s(shortBuf, sizeof(shortBuf), "boot_normal");
+    ASSERT_EQ(ret, EOK);
+    miscFp = fopen(miscPath, "wb");
+    ASSERT_NE(miscFp, nullptr);
+    ASSERT_EQ(fwrite(shortBuf, 1, sizeof(shortBuf), miscFp), sizeof(shortBuf));
+    (void)fclose(miscFp);
+    readRet = GetRebootReasonFromMisc(reason, sizeof(reason));
+    EXPECT_NE(readRet, 0);
+    (void)unlink(miscPath);
+    PrepareCmdLineData();
+}
+#endif
+
+HWTEST_F(ParamServiceUnitTest, Init_TestWaitAddInvalidValueContent_001, TestSize.Level1)
+{
+    const char *name = "test.wait.invalid.content";
+    const char *value = "utwait";
+    uint32_t msgSize = sizeof(ParamMessage) + sizeof(ParamMsgContent) + sizeof(ParamMsgContent) +
+        sizeof(uint32_t) + PARAM_ALIGN(strlen(value) + 1);
+    ParamMessage *request = (ParamMessage *)CreateParamMessage(MSG_WAIT_PARAM, name, msgSize);
+    ASSERT_NE(request, nullptr);
+    uint32_t offset = 0;
+    int ret = FillParamMsgContent(request, &offset, PARAM_VALUE, value, strlen(value));
+    ASSERT_EQ(ret, 0);
+    ParamMsgContent *valueContent = (ParamMsgContent *)(request->data);
+    ASSERT_NE(valueContent, nullptr);
+    valueContent->content[valueContent->contentSize - 1] = 't';
+    request->msgSize = offset + sizeof(ParamMessage);
+    request->id.waitId = 1;
+    static char dummyWorker = 0;
+    ret = ProcessMessage((const ParamTaskPtr)&dummyWorker, (const ParamMessage *)request);
+    EXPECT_EQ(ret, -1);
+    free(request);
+}
 }  // namespace init_ut

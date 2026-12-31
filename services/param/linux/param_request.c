@@ -112,6 +112,8 @@ static int ReadMessage(int fd, char *buffer, uint32_t timeout)
                 usleep(10 * 1000); // 10*1000 wait 10ms
                 continue;
             }
+            ret = PARAM_CODE_IPC_ERROR;
+            break;
         }
 
         if ((size_t)recvLen > sizeof(ParamMessage)) {

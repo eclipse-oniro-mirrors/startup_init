@@ -759,19 +759,23 @@ static int GetCpuArgs(const cJSON *argJson, const char *name, Service *service)
     int count = cJSON_GetArraySize(obj);
     int cpus = -1;
     int cpuNumMax = sysconf(_SC_NPROCESSORS_CONF);
-    if (count > 0 && service->cpuSet == NULL) {
-        service->cpuSet = malloc(sizeof(cpu_set_t));
-        INIT_ERROR_CHECK(service->cpuSet != NULL, return SERVICE_FAILURE, "Failed to malloc for cpuset");
+    if (count > 0) {
+        if (service->cpuSet == NULL) {
+            service->cpuSet = malloc(sizeof(cpu_set_t));
+            INIT_ERROR_CHECK(service->cpuSet != NULL, return SERVICE_FAILURE, "Failed to malloc for cpuset");
+        }
+        CPU_ZERO(service->cpuSet);
     }
-    CPU_ZERO(service->cpuSet);
     for (int i = 0; i < count; ++i) {
         cJSON *item = cJSON_GetArrayItem(obj, i);
         INIT_ERROR_CHECK(item != NULL, return SERVICE_FAILURE, "prase invalid");
-        cpus = (int)cJSON_GetNumberValue(item);
-        if (cpuNumMax <= cpus) {
-            INIT_LOGW("%s core number %d of CPU cores does not exist", service->name, cpus);
+        INIT_ERROR_CHECK(cJSON_IsNumber(item), return SERVICE_FAILURE, "%s cpu number invalid", service->name);
+        double cpuValue = cJSON_GetNumberValue(item);
+        if (cpuValue < 0 || cpuValue >= (double)cpuNumMax) {
+            INIT_LOGW("%s core number of CPU cores does not exist", service->name);
             continue;
         }
+        cpus = (int)cpuValue;
         if (CPU_ISSET(cpus, service->cpuSet)) {
             continue;
         }

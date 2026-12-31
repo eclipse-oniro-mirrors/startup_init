@@ -114,10 +114,10 @@ static int SetParamCmdInfo(ParamCmdInfo *currInfo, CmdExecutor executor, const c
 
 static int AddRebootCmdExecutor_(const char *cmd, CmdExecutor executor)
 {
-    PLUGIN_CHECK(g_rebootParamCmdMaxNumber <= PARAM_CMD_MAX, return -1, "Param cmd max number exceed limit");
     if (g_rebootParamCmdMaxNumber == 0 || g_rebootParamCmdMaxNumber <= g_rebootParamCmdValidNumber) {
-        g_rebootParamCmdMaxNumber += 5; // inc 5 once time
-        ParamCmdInfo *cmdInfos = calloc(1, sizeof(ParamCmdInfo) * g_rebootParamCmdMaxNumber);
+        int newMax = g_rebootParamCmdMaxNumber + 5; // inc 5 once time
+        PLUGIN_CHECK(newMax <= PARAM_CMD_MAX, return -1, "Param cmd max number exceed limit");
+        ParamCmdInfo *cmdInfos = calloc(1, sizeof(ParamCmdInfo) * newMax);
         PLUGIN_CHECK(cmdInfos != NULL, return -1, "Failed to add reboot cmd %s", cmd);
         if (g_rebootParamCmdInfos != NULL) { // delete old
             // copy from old
@@ -129,6 +129,7 @@ static int AddRebootCmdExecutor_(const char *cmd, CmdExecutor executor)
             free(g_rebootParamCmdInfos);
         }
         g_rebootParamCmdInfos = cmdInfos;
+        g_rebootParamCmdMaxNumber = newMax;
     }
     PLUGIN_CHECK(g_rebootParamCmdValidNumber >= 0 && g_rebootParamCmdValidNumber < g_rebootParamCmdMaxNumber,
         return -1, "Param cmd number exceed limit");
